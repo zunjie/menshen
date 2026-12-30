@@ -1,12 +1,12 @@
 {
   "schema": "menshen.aibom/v1",
-  "generated_at": "2026-12-30T16:06:08",
+  "generated_at": "2026-12-30T16:09:58",
   "python_requires": ">=3.11",
   "components": [
     {
       "path": "__init__.py",
-      "sha256": "64c9339e6238b89cf2f06901d0171e98ccb71f028022bb1b13cb3a8fdb1cbb90",
-      "bytes": 3519,
+      "sha256": "578b9939f677b845218d0fea72a4582b9e57a5fae7788e3d512ffa5292b351a5",
+      "bytes": 3398,
       "lines": 121
     },
     {
@@ -35,8 +35,8 @@
     },
     {
       "path": "audit_demo.py",
-      "sha256": "f9a59a4c9d2ea1d6c7be0542af76c90322246bbe6771a574b69b5b593f4d5cc0",
-      "bytes": 20998,
+      "sha256": "ddd2a8bafa62d07b1fb85c7cf86f468baab34f8f848a563176d1c60adabf26af",
+      "bytes": 20523,
       "lines": 475
     },
     {
@@ -47,8 +47,8 @@
     },
     {
       "path": "codeaudit.py",
-      "sha256": "ace912758e3bdc586aec35bc35f7f0368fff5404f06c236859def1bffd4ad24c",
-      "bytes": 40306,
+      "sha256": "12c534f3d335b50fd73747750e08cf3cf62a9796ed9604727b4d1a851cf5bbf3",
+      "bytes": 39368,
       "lines": 938
     },
     {
@@ -83,14 +83,14 @@
     },
     {
       "path": "gateway.py",
-      "sha256": "430479dd3faa9e27536e7923e34d45830525e7105fd2a82bc644cb4a69d2dde3",
-      "bytes": 52736,
+      "sha256": "f027031043c3f646bf28661de8e8049f0544f4b50013e1910ab9cf40e67d50ad",
+      "bytes": 51608,
       "lines": 1128
     },
     {
       "path": "gateway_demo.py",
-      "sha256": "83757e4c962e25da8149b06ee447330175ade56c79ed1978f8cc47efcd36c3b8",
-      "bytes": 17936,
+      "sha256": "c456104666cb5730f6bec831573356c225c619b9c389d7c1054db33c2ea166ff",
+      "bytes": 17583,
       "lines": 353
     },
     {
@@ -125,8 +125,8 @@
     },
     {
       "path": "netaudit.py",
-      "sha256": "ad496e85f6c7797352ba08f2c9028ee137b19cd2dafd505c1615459ada111d21",
-      "bytes": 56856,
+      "sha256": "4e51bc14197512d6de7c28b2186328c474592141f964cd8db14bfe9e36882c77",
+      "bytes": 55504,
       "lines": 1352
     },
     {
@@ -137,7 +137,7 @@
     },
     {
       "path": "provider_lock.json",
-      "sha256": "9c0bf25fcad199f15979c397d2248cfacc95a2ba833f0090f797efda9ebc9380",
+      "sha256": "74f407e24bc818c701a95fe4327b1e176ce026264c58b08149ff3f71eca8244e",
       "bytes": 694,
       "lines": 19
     },
@@ -240,5 +240,5 @@
       }
     }
   },
-  "signature": "404a5ed64f7926044ae6dce2c227487d747ee5a867507c3786158955670a8e24"
+  "signature": "0f2792028b43e164c78838a2b3d5129bac0e0672ad5a1d37aedffd762eb01efb"
 }
