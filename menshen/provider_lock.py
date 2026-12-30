@@ -131,7 +131,7 @@ def builtin_providers() -> list[Any]:
 def pin(lock_path: str | Path = LOCK_PATH) -> dict[str, Any]:
     manifests = [p.manifest() for p in builtin_providers()]
     lock = build_lock(manifests)
-    Path(lock_path).write_text(json.dumps(lock, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    Path(lock_path).write_text(json.dumps(lock, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     return lock
 
 

@@ -1,6 +1,6 @@
 {
   "schema": "menshen.aibom/v1",
-  "generated_at": "2026-12-30T16:09:58",
+  "generated_at": "2026-12-30T16:10:39",
   "python_requires": ">=3.11",
   "components": [
     {
@@ -17,8 +17,8 @@
     },
     {
       "path": "aibom.py",
-      "sha256": "2f0c7ff2b3453b2a4565700a3414c88e6a47d19290d56dda5fb76d0c2dcd3462",
-      "bytes": 6742,
+      "sha256": "ed036f898645007c2ff72d0f977c2c9c6ef1501171060c89469c69f08fdd761a",
+      "bytes": 6756,
       "lines": 172
     },
     {
@@ -137,14 +137,14 @@
     },
     {
       "path": "provider_lock.json",
-      "sha256": "74f407e24bc818c701a95fe4327b1e176ce026264c58b08149ff3f71eca8244e",
-      "bytes": 694,
+      "sha256": "bf511c4d080a8c2022362824996c75c81309b1a0e7811c8634fadfdbff844aca",
+      "bytes": 675,
       "lines": 19
     },
     {
       "path": "provider_lock.py",
-      "sha256": "1f6262632ef142c4a16035c3fe7a3f2ccf8634402097e1cd09c85c2edee49d57",
-      "bytes": 6867,
+      "sha256": "ac169aa341adf43432d92fc13665d806e6f550fa99e5578aa0870dd54507684c",
+      "bytes": 6881,
       "lines": 161
     },
     {
@@ -240,5 +240,5 @@
       }
     }
   },
-  "signature": "0f2792028b43e164c78838a2b3d5129bac0e0672ad5a1d37aedffd762eb01efb"
+  "signature": "c02450457b4975eae82ae6767459419019c70e47524b8736edc881f109aa3468"
 }

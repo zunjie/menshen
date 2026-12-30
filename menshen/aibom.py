@@ -101,7 +101,7 @@ def generate(package_dir: str | Path | None = None, aibom_path: str | Path | Non
     package_dir = Path(package_dir or Path(__file__).parent)
     aibom_path = Path(aibom_path or package_dir / AIBOM_PATH.name)
     aibom = build_aibom(package_dir)
-    aibom_path.write_text(json.dumps(aibom, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    aibom_path.write_text(json.dumps(aibom, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     return aibom
 
 
