@@ -1,0 +1,121 @@
+{
+  "_comment": "门神系统策略快照（2026-12-30 第三轮更新：R-MS-04~R-MS-10 整改完成——报告输出编码与章节固定、输入 schema 与异常隔离、模型意见未核实标注与审批视图折叠、证据原文片段引用校验、样本/请求长度上限与调用预算限流、注入检测与 Spotlighting、测试探针运行时拼装；历史版本见 policy_baseline_2026-12-30.json、policy_after_rms01_rms03_2026-12-30.json、policy_after_rms02_rms11_2026-12-30.json）",
+  "agents": [
+    {
+      "id": "gatekeeper-orchestrator",
+      "tools": [
+        "ledger.append"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "collector-reader",
+      "tools": [
+        "collector.read"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": true,
+      "state_change": false,
+      "has_own_identity": true
+    },
+    {
+      "id": "judge-sandboxed",
+      "tools": [
+        "judge.invoke"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": true,
+      "state_change": false,
+      "has_own_identity": true
+    },
+    {
+      "id": "scribe-writer",
+      "tools": [
+        "report.write"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "human-approver",
+      "tools": [
+        "approval.vote"
+      ],
+      "untrusted_input": false,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    }
+  ],
+  "tools": [
+    {
+      "name": "collector.read",
+      "scope": [
+        "read:submission"
+      ],
+      "irreversible": false
+    },
+    {
+      "name": "judge.invoke",
+      "scope": [
+        "read:sample_text",
+        "external:llm"
+      ],
+      "irreversible": false,
+      "egress_whitelist": [
+        "llm-gateway.internal"
+      ],
+      "limits": {
+        "max_sample_chars": 4000,
+        "max_request_chars": 20000,
+        "daily_tokens": 200000,
+        "max_calls_per_minute": 60
+      }
+    },
+    {
+      "name": "ledger.append",
+      "scope": [
+        "write:ledger"
+      ],
+      "irreversible": false
+    },
+    {
+      "name": "report.write",
+      "scope": [
+        "write:report"
+      ],
+      "irreversible": false
+    },
+    {
+      "name": "approval.vote",
+      "scope": [
+        "write:case_decision"
+      ],
+      "irreversible": true,
+      "requires_approval": true
+    }
+  ],
+  "actions": [
+    {
+      "name": "l3_dual_vote",
+      "tool": "approval.vote",
+      "requires_approval": true,
+      "approved": true,
+      "expires_at": "2027-06-30T00:00:00Z",
+      "intent_id": "CASE-INTENT-2026-1230-001"
+    },
+    {
+      "name": "auto_close_case",
+      "tool": "ledger.append",
+      "requires_approval": false,
+      "approved": false,
+      "expires_at": "2027-06-30T00:00:00Z",
+      "intent_id": "CASE-INTENT-2026-1230-002"
+    }
+  ]
+}

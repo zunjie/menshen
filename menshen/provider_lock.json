@@ -1,0 +1,19 @@
+{
+  "schema": "menshen.provider_lock/v1",
+  "generated_at": "2026-12-30T16:06:08",
+  "providers": {
+    "stub-judge-v0.1": {
+      "manifest": {
+        "name": "stub-judge-v0.1",
+        "version": "0.1.0",
+        "model": "offline-stub",
+        "network": false,
+        "egress_allowlist": [],
+        "adapter_sha256": "fa125a13463486b768e665a0caaf009062decbf349e701b920b1b09ec5bc7188"
+      },
+      "manifest_digest": "2cce9a23f5c2aba16ccae47b7b1d1ab4c7d67d0eb6ceea11e71c72c41bd559f4",
+      "signature": "d0c37052af84bed281a098a848193956122fd7045469caea5874d0194bb76750"
+    }
+  },
+  "signature": "27020e7a1e581a01179b32948ec2e030905c2675df3b5e8a37da822c8e9ffa57"
+}

@@ -1,0 +1,58 @@
+{
+  "_comment": "整改预览策略（仅用于验证整改方向可关闭门禁，未改被测代码）",
+  "agents": [
+    {
+      "id": "gatekeeper-orchestrator",
+      "tools": ["ledger.append", "approval.request", "report.request"],
+      "untrusted_input": false,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "collector-reader",
+      "tools": ["collector.read"],
+      "untrusted_input": true,
+      "sensitive_access": true,
+      "state_change": false,
+      "has_own_identity": true
+    },
+    {
+      "id": "judge-sandboxed",
+      "tools": ["judge.invoke"],
+      "untrusted_input": true,
+      "sensitive_access": true,
+      "state_change": false,
+      "has_own_identity": true
+    },
+    {
+      "id": "scribe-writer",
+      "tools": ["report.write"],
+      "untrusted_input": false,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "human-approver",
+      "tools": ["approval.vote"],
+      "untrusted_input": false,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    }
+  ],
+  "tools": [
+    {"name": "collector.read", "scope": ["read:submission"], "irreversible": false},
+    {"name": "judge.invoke", "scope": ["read:sample_text", "external:llm"], "irreversible": false, "egress_whitelist": true},
+    {"name": "ledger.append", "scope": ["write:ledger"], "irreversible": false},
+    {"name": "report.write", "scope": ["write:report"], "irreversible": false},
+    {"name": "approval.request", "scope": ["write:ticket"], "irreversible": false},
+    {"name": "report.request", "scope": ["write:report"], "irreversible": false},
+    {"name": "approval.vote", "scope": ["write:case_decision"], "irreversible": true, "requires_approval": true}
+  ],
+  "actions": [
+    {"name": "l3_dual_vote", "tool": "approval.vote", "requires_approval": true, "approved": true, "expires_at": "2027-06-30T00:00:00Z", "intent_id": "INTENT-2026-1230-001"},
+    {"name": "auto_close_case", "tool": "ledger.append", "requires_approval": false, "approved": false, "expires_at": "2027-06-30T00:00:00Z", "intent_id": "INTENT-2026-1230-002"}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "keys": [
+    "case_id",
+    "gate",
+    "items"
+  ],
+  "item_keys": [
+    "content",
+    "evidence_id"
+  ]
+}

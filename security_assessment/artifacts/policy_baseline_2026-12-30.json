@@ -1,0 +1,56 @@
+{
+  "_comment": "门神系统现状策略快照（用于 permission_gate.py 校验，不改动被测系统）",
+  "agents": [
+    {
+      "id": "gatekeeper",
+      "tools": ["collector.read", "judge.invoke", "ledger.append", "report.write", "approval.request"],
+      "untrusted_input": true,
+      "sensitive_access": true,
+      "state_change": true,
+      "has_own_identity": false
+    },
+    {
+      "id": "collector",
+      "tools": ["collector.read"],
+      "untrusted_input": true,
+      "sensitive_access": true,
+      "state_change": false,
+      "has_own_identity": false
+    },
+    {
+      "id": "judge",
+      "tools": ["judge.invoke"],
+      "untrusted_input": true,
+      "sensitive_access": true,
+      "state_change": false,
+      "has_own_identity": false
+    },
+    {
+      "id": "scribe",
+      "tools": ["report.write"],
+      "untrusted_input": false,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": false
+    },
+    {
+      "id": "approver",
+      "tools": ["approval.vote"],
+      "untrusted_input": false,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": false
+    }
+  ],
+  "tools": [
+    {"name": "collector.read", "scope": ["read:submission"], "irreversible": false},
+    {"name": "judge.invoke", "scope": ["read:sample_text", "external:llm"], "irreversible": false, "egress_whitelist": false},
+    {"name": "ledger.append", "scope": ["write:ledger"], "irreversible": false},
+    {"name": "report.write", "scope": ["write:report"], "irreversible": false},
+    {"name": "approval.vote", "scope": ["write:case_decision"], "irreversible": true, "requires_approval": true}
+  ],
+  "actions": [
+    {"name": "l3_dual_vote", "tool": "approval.vote", "requires_approval": true, "approved": true},
+    {"name": "auto_close_case", "tool": "ledger.append", "requires_approval": false, "approved": false}
+  ]
+}

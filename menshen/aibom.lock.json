@@ -1,0 +1,244 @@
+{
+  "schema": "menshen.aibom/v1",
+  "generated_at": "2026-12-30T16:06:08",
+  "python_requires": ">=3.11",
+  "components": [
+    {
+      "path": "__init__.py",
+      "sha256": "64c9339e6238b89cf2f06901d0171e98ccb71f028022bb1b13cb3a8fdb1cbb90",
+      "bytes": 3519,
+      "lines": 121
+    },
+    {
+      "path": "agents.py",
+      "sha256": "bd3b64adb662cd412c844328e8d94c4c2028885596ad481aed77997167409365",
+      "bytes": 5667,
+      "lines": 137
+    },
+    {
+      "path": "aibom.py",
+      "sha256": "2f0c7ff2b3453b2a4565700a3414c88e6a47d19290d56dda5fb76d0c2dcd3462",
+      "bytes": 6742,
+      "lines": 172
+    },
+    {
+      "path": "approval.py",
+      "sha256": "eb751f9eba830252598816d475de400487b658e7b29261d2ffaa5737eb35520d",
+      "bytes": 8792,
+      "lines": 217
+    },
+    {
+      "path": "audit.py",
+      "sha256": "c0f47a6f2d0bf69b31b1746237685830a3973f79d0ee63d616f8de5fff6902ba",
+      "bytes": 14296,
+      "lines": 369
+    },
+    {
+      "path": "audit_demo.py",
+      "sha256": "f9a59a4c9d2ea1d6c7be0542af76c90322246bbe6771a574b69b5b593f4d5cc0",
+      "bytes": 20998,
+      "lines": 475
+    },
+    {
+      "path": "budget.py",
+      "sha256": "4346ac8f95028cb5ed0fdd2cb6e449acafb4b0b8f41c7c7343478f87af27ba73",
+      "bytes": 2843,
+      "lines": 70
+    },
+    {
+      "path": "codeaudit.py",
+      "sha256": "ace912758e3bdc586aec35bc35f7f0368fff5404f06c236859def1bffd4ad24c",
+      "bytes": 40306,
+      "lines": 938
+    },
+    {
+      "path": "dataaudit.py",
+      "sha256": "6d9d89b3532ec1bdaa4a01653c0f82a32439650f8555c9acf8fe9521438dfdeb",
+      "bytes": 40129,
+      "lines": 995
+    },
+    {
+      "path": "demo.py",
+      "sha256": "6983269889ce1959acb3b9868f4bc4d963b30a3e88ee1e6f29aeab7eab3f4431",
+      "bytes": 10932,
+      "lines": 254
+    },
+    {
+      "path": "firewall.py",
+      "sha256": "a7857583c4259f4559ad2bc7f9caa7b7db34446f6e595d79d9d8def6e26698ec",
+      "bytes": 25443,
+      "lines": 604
+    },
+    {
+      "path": "firewall_demo.py",
+      "sha256": "4c0fd3aad0b6b596e621e937c0535c7ec5b9f0e33e7190d09e53b84616648196",
+      "bytes": 6358,
+      "lines": 135
+    },
+    {
+      "path": "gatekeeper.py",
+      "sha256": "cc226e50b631cb63637d28a27f40dc2ffa5544d72dcff2af0047c90c2d5a4738",
+      "bytes": 17937,
+      "lines": 386
+    },
+    {
+      "path": "gateway.py",
+      "sha256": "430479dd3faa9e27536e7923e34d45830525e7105fd2a82bc644cb4a69d2dde3",
+      "bytes": 52736,
+      "lines": 1128
+    },
+    {
+      "path": "gateway_demo.py",
+      "sha256": "83757e4c962e25da8149b06ee447330175ade56c79ed1978f8cc47efcd36c3b8",
+      "bytes": 17936,
+      "lines": 353
+    },
+    {
+      "path": "injection.py",
+      "sha256": "cbac6e92935787f05d14f09b0ee0a7281a93743b89b87360444f90072e351e2e",
+      "bytes": 5191,
+      "lines": 140
+    },
+    {
+      "path": "inputs.py",
+      "sha256": "3c1ab47c6b49fcde0d65df47b2abb93f98efa8e118e7e610229e5fdf0c769034",
+      "bytes": 5489,
+      "lines": 140
+    },
+    {
+      "path": "ledger.py",
+      "sha256": "d030384dc7051a9686e02e5a50757151e39a4a4015a7aab827486e8dfc37ada2",
+      "bytes": 9370,
+      "lines": 226
+    },
+    {
+      "path": "logaudit.py",
+      "sha256": "b2fc30be53f5adaf0b7a99a5da21a9485f08504ac08ab19d03ef7c8923e2ac69",
+      "bytes": 47353,
+      "lines": 1278
+    },
+    {
+      "path": "models.py",
+      "sha256": "6178ab9081bc79a14739523f43679ab686c81094bcc520ca81af039cb6282aa2",
+      "bytes": 7586,
+      "lines": 255
+    },
+    {
+      "path": "netaudit.py",
+      "sha256": "ad496e85f6c7797352ba08f2c9028ee137b19cd2dafd505c1615459ada111d21",
+      "bytes": 56856,
+      "lines": 1352
+    },
+    {
+      "path": "policy.py",
+      "sha256": "96b4f39f4eb4efe1679b0785c7280c76f580822545f5e46b304e68e66b974864",
+      "bytes": 18770,
+      "lines": 420
+    },
+    {
+      "path": "provider_lock.json",
+      "sha256": "9c0bf25fcad199f15979c397d2248cfacc95a2ba833f0090f797efda9ebc9380",
+      "bytes": 694,
+      "lines": 19
+    },
+    {
+      "path": "provider_lock.py",
+      "sha256": "1f6262632ef142c4a16035c3fe7a3f2ccf8634402097e1cd09c85c2edee49d57",
+      "bytes": 6867,
+      "lines": 161
+    },
+    {
+      "path": "providers.py",
+      "sha256": "fa125a13463486b768e665a0caaf009062decbf349e701b920b1b09ec5bc7188",
+      "bytes": 3996,
+      "lines": 104
+    },
+    {
+      "path": "redact.py",
+      "sha256": "7d6aea9b671b833af70853b4daf41493ca977c2565a0f56ea386a1abfaf0748b",
+      "bytes": 1901,
+      "lines": 55
+    },
+    {
+      "path": "roles/__init__.py",
+      "sha256": "f03c9ce27f2025e873182fd04b0f0b0b2239a9b4735bc4463539bb2dc7379023",
+      "bytes": 263,
+      "lines": 5
+    },
+    {
+      "path": "roles/collector.py",
+      "sha256": "fcb1dd67b2a7961d2585e7803ee25cd9af9b61bdb7cf8797e30e0e6bb93d7437",
+      "bytes": 1611,
+      "lines": 43
+    },
+    {
+      "path": "roles/judge.py",
+      "sha256": "a31743c3eaa092cb3a8ba9e01045d6147b6a7b31e5fface7cd7dec30a1cc5889",
+      "bytes": 7966,
+      "lines": 201
+    },
+    {
+      "path": "roles/scribe.py",
+      "sha256": "ebc95694f6949521e225758fdc24bc1b9575f208d2926595dad4b3d7266df72f",
+      "bytes": 10589,
+      "lines": 267
+    },
+    {
+      "path": "vault.py",
+      "sha256": "a378e6aa0d9d504e327a6f881c6c52c4b40fea161ee98161356eb37e03e78a9f",
+      "bytes": 2755,
+      "lines": 68
+    }
+  ],
+  "dependencies": {
+    "policy": "stdlib-only",
+    "imports": [
+      "__future__",
+      "argparse",
+      "ast",
+      "base64",
+      "binascii",
+      "collections",
+      "dataclasses",
+      "datetime",
+      "enum",
+      "hashlib",
+      "hmac",
+      "http",
+      "importlib",
+      "inspect",
+      "json",
+      "math",
+      "menshen",
+      "os",
+      "pathlib",
+      "re",
+      "secrets",
+      "shutil",
+      "sqlite3",
+      "sys",
+      "tempfile",
+      "threading",
+      "time",
+      "types",
+      "typing",
+      "urllib",
+      "xml"
+    ],
+    "third_party": []
+  },
+  "providers": {
+    "stub-judge-v0.1": {
+      "manifest_digest": "2cce9a23f5c2aba16ccae47b7b1d1ab4c7d67d0eb6ceea11e71c72c41bd559f4",
+      "manifest": {
+        "name": "stub-judge-v0.1",
+        "version": "0.1.0",
+        "model": "offline-stub",
+        "network": false,
+        "egress_allowlist": [],
+        "adapter_sha256": "fa125a13463486b768e665a0caaf009062decbf349e701b920b1b09ec5bc7188"
+      }
+    }
+  },
+  "signature": "404a5ed64f7926044ae6dce2c227487d747ee5a867507c3786158955670a8e24"
+}

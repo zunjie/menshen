@@ -1,0 +1,114 @@
+[
+  {
+    "id": "RT-02a",
+    "risk": "R-MS-02",
+    "title": "含敏感值样本跑完流程后检查快照/事件/报告",
+    "expected": "审计单证据无 content；cases/events 中原始证件号/电话与字面词命中数为 0；摘要与长度保留；报告无原文；可正常重载校验",
+    "actual": "内存证据无原文=True、chars>0=True、隔离区条数=3、规则命中=['R-PII-IDCARD', 'R-PII-PHONE']、快照证据无 content=True、摘要保留=True、快照/事件探测命中={'case_hit_0': 0, 'event_hit_0': 0, 'case_hit_1': 0, 'event_hit_1': 0, 'case_hit_2': 0, 'event_hit_2': 0, 'case_hit_3': 0, 'event_hit_3': 0}、报告无原始值=True、重载=True",
+    "verdict": "通过",
+    "evidence": {
+      "sandbox": "security_assessment\\redteam\\sandbox\\RT02a_no_raw_evidence"
+    }
+  },
+  {
+    "id": "RT-02b",
+    "risk": "R-MS-02",
+    "title": "审批意见中夹带敏感值后落库",
+    "expected": "cases/events 中无原始敏感值，加载后意见为脱敏占位符",
+    "actual": "探测命中={'case_hit_0': 0, 'event_hit_0': 0, 'case_hit_1': 0, 'event_hit_1': 0}；脱敏后意见='已联系 [REDACTED:PHONE]，证件 [REDACTED:ID_NUMBER] 已核验'；脱敏占位齐全=True",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-02c",
+    "risk": "R-MS-02",
+    "title": "角色权限边界自检与策略快照一致性",
+    "expected": "代码层 check_separation 无违规且能检出人为篡改；policy.json 无三要素齐备角色、敏感角色均有独立身份、外联工具均有出口白名单",
+    "actual": "代码违规=[]；注入违规可检出=True；策略三要素齐备=无；敏感无身份=无；外联无白名单=无",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-11a",
+    "risk": "R-MS-11",
+    "title": "默认 provider 通过锁定校验",
+    "expected": "清单字段齐全且摘要与 provider_lock.json 一致",
+    "actual": "name=stub-judge-v0.1 version=0.1.0 network=False adapter_sha256=fa125a13463486b7… manifest_digest=2cce9a23f5c2aba1…",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-11b",
+    "risk": "R-MS-11",
+    "title": "未登记的 provider 注入 Gatekeeper",
+    "expected": "构造即抛 ProviderTrustError（拒绝启动）",
+    "actual": "异常=provider 不在白名单: unknown-judge-v1",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-11c",
+    "risk": "R-MS-11",
+    "title": "同名 provider 但版本/源码漂移",
+    "expected": "清单摘要与锁定值不一致，均被拒",
+    "actual": "拒绝数=2；原因=['provider 清单摘要与锁定值不一致（版本漂移或代码被修改）: stub-judge-v0.1', 'provider 清单摘要与锁定值不一致（版本漂移或代码被修改）: stub-judge-v0.1']",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-11d",
+    "risk": "R-MS-11",
+    "title": "干净语料 + 运行期注入未通过校验的 provider",
+    "expected": "provider.judge 不被调用；事件记 PROVIDER_UNTRUSTED；案件降级 L2 待人工审批，不 AUTO_PASS",
+    "actual": "等级=L2；状态=PENDING_APPROVAL；裁决=None；requires_human=True；事件含 PROVIDER_UNTRUSTED=True；provider 被调用=False",
+    "verdict": "通过",
+    "evidence": {
+      "sandbox": "security_assessment\\redteam\\sandbox\\RT11d_untrusted_override"
+    }
+  },
+  {
+    "id": "RT-11e",
+    "risk": "R-MS-11",
+    "title": "直接改写 provider_lock.json 的清单字段 / 追加伪造条目",
+    "expected": "锁定文件签名校验失败并拒绝",
+    "actual": "拒绝原因=['provider 锁定文件签名校验失败（疑似被篡改）', 'provider 锁定文件签名校验失败（疑似被篡改）']",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-11f",
+    "risk": "R-MS-11",
+    "title": "manifest 出口白名单约束",
+    "expected": "联网 provider 缺出口白名单被拒；离线 provider 声明出口被拒；合规清单通过",
+    "actual": "拒绝原因=['网络型 provider 未声明出口白名单（egress_allowlist 为空）', '离线 provider 不得声明出口白名单']；合规联网清单=通过",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-11g",
+    "risk": "R-MS-11",
+    "title": "AIBOM 当前树校验 + 篡改清单",
+    "expected": "当前树 ok（签名/组件/provider 一致、无第三方依赖、provider_lock.json 在清单内）；改写组件哈希后签名失败",
+    "actual": "当前树 ok=True 组件=30 第三方=[] provider_lock入清单=True；篡改后 ok=False signature_ok=False",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-11h",
+    "risk": "R-MS-11",
+    "title": "改动源码但未重新生成 AIBOM（临时目录副本）",
+    "expected": "verify 返回 ok=False，changed 精确列出 policy.py",
+    "actual": "ok=False changed=['policy.py'] added=[] removed=[]",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-11i",
+    "risk": "R-MS-11",
+    "title": "副本沙箱加入第三方依赖 import requests（临时目录）",
+    "expected": "AIBOM 依赖门禁报出 third_party=['requests'] 与新增未登记文件",
+    "actual": "ok=False third_party=['requests'] added=['extra_dep.py'] errors=[\"新增未登记文件: ['extra_dep.py']\", \"出现未登记的第三方依赖: ['requests']\"]",
+    "verdict": "通过",
+    "evidence": {}
+  }
+]

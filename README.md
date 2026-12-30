@@ -1,0 +1,373 @@
+# 门神 · AI 安全合规审计智能体
+
+零外部依赖，Python 3.11+ 标准库即可运行。面向 AI 系统与工程环境的安全合规工具集：
+
+- **合规审计**：三道门审批、三级闸口（L1/L2/L3）、证据隔离区、哈希链台账、审批身份签名与快照锚定、Rule of Two 角色边界、供应链锁定与 AIBOM；
+- **在线防护**：17 条实时规则的双向防火墙、OpenAI 兼容 HTTP 网关（鉴权、限流、fail-closed、管理端点）；
+- **技术审计**：网络 `NET-01~14`、数据 `DATA-01~14`、代码 `CODE-01~14`、日志 `LOG-01~14` 共 56 条确定性规则，统一 6 节报告与哈希链台账留痕。
+
+## 跑通 demo
+
+```bash
+python -m menshen.demo           # 离线三道门审批演示
+python -m menshen.firewall_demo  # 在线双向防火墙演示
+python -m menshen.gateway_demo   # 真实 HTTP 网关演示（17 条规则端到端）
+python -m menshen.audit_demo     # 网络 / 数据 / 代码 / 日志四类技术审计演示
+python -m unittest discover -s tests -p "test_*.py"   # 防火墙 + 网关 + 四类技术审计单元测试
+```
+
+`menshen.demo` 产出：`out/menshen.db`（哈希链事件台账 + 案件快照）、`out/reports/*.md`（每案一份审计报告）与 `out/approvals/*.approval.md`（待审批案件的审批视图）。demo 每次重跑会清空 `out/` 下对应产物后重建。
+`menshen.firewall_demo` 产出：`out/firewall/firewall.db`（同一格式哈希链台账，含 `FW_*` 决策事件与 `FW_ESCALATED` 升级事件）、`out/firewall/approvals/*.approval.md`（升级案件的审批视图），每次重跑重建 `out/firewall/`。
+`menshen.gateway_demo` 在 `127.0.0.1` 随机端口启动真实网关（离线演示模型），用 18 个场景触发全部 17 条规则，产出 `out/gateway/gateway.db`（含 `FW_*` 决策事件），每次重跑重建 `out/gateway/`。
+`menshen.audit_demo` 产出：`out/audit/audit.db`（同一格式哈希链台账，含 `NET_/DATA_/CODE_/LOG_AUDIT_FINDING` 与 `*_AUDIT_COMPLETED` 事件）与 `out/audit/reports/*.md|*.json`（每次审计 6 节报告），演示网络安全包（含 Nmap XML 导入）、数据合规包（干净 PASS / 风险 FAIL）、代码 fixture 审计、日志合规包（干净 PASS / 风险 FAIL）共 5 段场景，并在末尾执行 `verify_all()` 校验整链与快照。
+
+## 目录
+
+| 文件 | 角色 | 职责与边界 |
+|---|---|---|
+| `models.py` | — | `AuditCase` / `Evidence` / `Finding` / `Approval` 与序列化；证据落库不含 `content`，快照整体脱敏 |
+| `redact.py` | 脱敏 | 统一识别公民身份号码/电话/银行卡/邮箱/密钥凭据，落库与报告前替换为 `[REDACTED:*]` |
+| `vault.py` | 证据隔离区 | 原始样本只存内存，仅提供规则引擎与判官两个只读视图；不落库、不进快照 |
+| `agents.py` | 角色边界 | 十一个角色（含在线防火墙、在线网关、网络安全审计、数据安全审计、代码安全审计、日志安全审计）的工具/权限声明（Rule of Two）与 `check_separation()` 启动自检 |
+| `inputs.py` | 输入校验 | 送审单 schema 校验（字段类型/长度/取值/数组），校验失败进入 `FAILED` 终态并记 `VALIDATION_ERROR`，不回显原值 |
+| `injection.py` | 注入检测 | 13 组提示注入启发式模式，输出命中模式编号与证据编号（不落原文）；命中即强制 L2 人工 |
+| `budget.py` | 调用预算 | 每日 token / 每日调用次数 / 每分钟滑动窗口限流（可注入时钟）；超限抛 `BudgetExceeded` |
+| `policy.py` | 规则引擎 + 分级表 | 事实类硬规则（正则、元数据核验）与定级表，**定级不交给模型**；只读隔离区视图执行 |
+| `providers.py` | 模型接入层 | `LLMProvider` 协议（含 `manifest()` 供应链清单）+ 离线 `StubJudgeProvider` |
+| `provider_lock.py` + `provider_lock.json` | 供应链锁定 | provider 白名单、适配器源码哈希、清单 HMAC 签名、出口白名单校验 |
+| `aibom.py` + `aibom.lock.json` | AIBOM | 全包文件 sha256、provider 清单、import 依赖白名单与整表签名 |
+| `roles/collector.py` | 取证员 | 只读拉取样本并写入隔离区，返回含摘要与长度的证据元数据；不判断、不写台账 |
+| `roles/judge.py` | 判官 | 从隔离区取样本组请求（定界符 Spotlighting、单样本 4,000 字符 / 整包 20,000 字符上限）；**强制引用校验**（条款须在 `CLAUSES`、证据编号须存在、`evidence_quote` 须出自引用证据原文）；与规则同条款同证据的判定标已佐证，否则 `needs_corroboration`；无写权限 |
+| `roles/scribe.py` | 书吏 | 只写不改；报告所有动态文本经 `md_cell` 脱敏/折叠/转义/截断，章节集合固定；规则事实与模型意见分栏并加“未核实”标注；审批视图默认折叠模型文本（`<details>`） |
+| `approval.py` | 闸口规则 | 签名身份断言签发/验签、角色矩阵、票数（L2=1、L3=2、申诉重审≥2）、SLA、超时默认保守 |
+| `ledger.py` | 台账 | 追加式事件哈希链 + 案件快照锚定（每案 `CASE_SNAPSHOT` 锚点）；写入前脱敏；`verify_all()` 校验链与全部快照 |
+| `firewall.py` | 在线防火墙 | 推理请求/响应双向实时拦截：输入 7 条 + 输出 6 条 + 引擎 4 条规则；决策 `ALLOW/FLAG/REDACT/BLOCK`（优先级 BLOCK>REDACT>FLAG>ALLOW）；fail-closed（内部异常、留痕失败均拦截）；决策写同一哈希链台账（事件 `FW_<PHASE>_<ACTION>`，不落原文）；`escalate()` 可升级为推理外发审计案件 |
+| `firewall_demo.py` | 防火墙演示 | 10 个场景：放行、注入拦截、输入脱敏、Base64/URL 编码规避、不可见字符、输出脱敏、canary 泄露、内部资料标记、限流、升级审计案件 |
+| `gateway.py` | 在线网关 | OpenAI 兼容 HTTP 服务（`POST /v1/chat/completions`）：API Key 鉴权、请求 schema 校验、输入/输出双向防火墙、上游转发（离线回显或 `HttpUpstreamBackend`）、fail-closed；`/healthz`、`/admin/stats`、`/admin/ledger/verify`、`/metrics`；17 条规则经真实 HTTP 链路落地，响应带 `X-Menshen-*` 决策头与 `menshen` 摘要 |
+| `gateway_demo.py` | 网关演示 | 启动真实 HTTP 网关，18 个场景覆盖 17 条规则（含 `FW-SYS-01/02` 故障注入、`FW-RL-01` 限流、管理接口校验） |
+| `audit.py` | 技术审计公共层 | 四域统一抽象（`AuditDomain`/`AuditFinding`/`AuditReport`/`AuditVerdict`）：结论分级、摘要 `digest`、6 节 Markdown 报告（`md_cell` 转义）、台账留痕（`<PREFIX>_AUDIT_FINDING`/`<PREFIX>_AUDIT_COMPLETED`）、`safe_audit_filename` 防路径穿越、CLI 退出码 |
+| `netaudit.py` | 网络安全审计 | 14 条确定性规则（NET-01~14）审计网络配置包：明文协议、TLS/证书、暴露端口、防火墙过宽、邮件认证、DNS、分段、资产清单、无线/VPN、日志留存、HTTP 头/Cookie、SNMP；支持 Nmap XML 导入与暴露面降级 |
+| `dataaudit.py` | 数据安全审计 | 14 条确定性规则（DATA-01~14）审计数据资产包：分类分级、责任主体、静态/传输加密、访问控制、留存、备份、跨境、测试脱敏、导出共享、删除、访问日志、样本敏感信息与标注；样本扫描只统计类别数量 |
+| `codeaudit.py` | 代码安全审计 | 14 条确定性规则（CODE-01~14）静态审计源码与配置：硬编码凭据、命令注入、SQL 注入、不安全反序列化、弱加密、关闭 TLS 校验、路径穿越、模板注入、调试配置、日志泄露、弱随机、依赖未固定、静默吞异常、动态导入；Python 用 AST，其余语言用行级规则，不执行目标代码、不跟随符号链接 |
+| `logaudit.py` | 日志安全审计 | 14 条确定性规则（LOG-01~14）审计日志源配置、告警策略与日志样本：采集未启用、关键日志覆盖、留存不足、完整性保护、传输/存储加密、访问控制、NTP 时间同步、样本敏感信息（仅计数）、日志注入/控制字符、关键审计字段、告警未启用、调试级别、管理操作留痕与日志清除/停采集事件 |
+| `audit_demo.py` | 技术审计演示 | 5 段场景：网络配置包（FAIL，14 规则全执行）、Nmap XML 导入（标待核实）、数据干净包（PASS）与风险包（FAIL）、临时目录代码 fixture（14 规则）、日志干净包（PASS）与风险包（FAIL，14 规则），断言报告与台账不含凭据/样本原值，末尾 `verify_all()` 校验链与快照 |
+| `gatekeeper.py` | 门神主控 | 接件校验、取证、注入检测、双轨检测、定级、分流、审批、超时、申诉、结案；顶层异常兜底为 `FAILED`；启动校验 provider 与角色边界；调用判官前做预算/限流预检 |
+| `demo.py` | 演示 | 6 个场景跑通三道门与三级闸口 |
+| `../tools/supply_chain.py` | 供应链工具 | `pin` 重建锁定文件与 AIBOM；`verify` 校验供应链完整性 |
+
+## 状态流转
+
+```
+RECEIVED → EVIDENCED → ASSESSED → GRADED
+   ├─ L1：AUTO_PASS / AUTO_BLOCK → CLOSED
+   └─ L2 / L3：PENDING_APPROVAL →（票数达标或否决）→ CLOSED
+                                   ↑ 超时（仅 L2）→ TIMEOUT_BLOCK → CLOSED
+CLOSED（被驳回）→ APPEALED → 重走流程，强制 L2 人工复核
+
+任意入口校验失败或流程内部未预期异常 → FAILED（明确失败终态，事件 VALIDATION_ERROR / CASE_FAILED，不自动放行）
+```
+
+## 审批身份与快照完整性（R-MS-01 / R-MS-03 整改）
+
+- **审批人必须持签名身份断言**：`ApprovalAuthority.issue(subject, role, ticket_id, case_id, display_name)` 签发与单案绑定的 `ApproverIdentity`（含 subject/role/工单/intent_id=case_id/有效期/nonce + HMAC-SHA256 签名）；`gk.approve(case_id, identity, comment)` / `gk.reject(...)` 拒绝自由文本姓名。
+- **校验项**：验签、有效期、意图绑定（跨案复用被拒）、工单非空、角色矩阵（L2：`compliance_reviewer`/`security_lead`；L3：另含 `dpo`，且两名审批人须不同主体、不同角色、至少一名 `security_lead`）、送审人回避、原审审批人回避申诉重审、同一主体不可重复投票。
+- **申诉重审**：申诉后至少 2 票，且原审批人写入 `recused_approvers` 强制回避。
+- **快照锚定**：每次保存案件时在同一事件链追加 `CASE_SNAPSHOT`（含 `data_sha256` 与 status/level/decision）；`verify_case_snapshot(case_id)` 比对锚点，`load_case()` / `all_cases()` 默认校验，失败抛 `IntegrityError` 并拒绝返回被篡改快照。
+- 示例：
+
+```python
+from menshen import ApprovalAuthority, Gatekeeper, Ledger, StubJudgeProvider
+
+ledger = Ledger("out/menshen.db")
+gk = Gatekeeper(ledger, StubJudgeProvider(), "out")
+identity = gk.authority.issue(
+    subject="u:compliance:wang", display_name="合规官-王",
+    role="compliance_reviewer", ticket_id="TICKET-2026-1201", case_id=case.case_id,
+)
+case = gk.approve(case.case_id, identity, "核验通过")
+
+ledger.verify_all()   # {"chain_ok": True, "snapshots_ok": True, ...}
+```
+
+## 证据不落库与角色隔离（R-MS-02 整改）
+
+- **原文只进隔离区**：`Collector.collect(case_id, submission, vault)` 把样本原文存入内存 `EvidenceVault`；审计单 `Evidence` 只保留编号/类型/来源/摘要/长度。`collector` 只写隔离区，不写台账。
+- **规则与判官只读视图**：`policy.run_rules(case, vault)` 通过 `vault.rule_view(case)` 拿临时只读副本；`build_request(case, vault)` 通过 `vault.judge_items(case)` 只取 `sample_text`。主控（写台账/写报告）不读取也不持有原文。
+- **快照与事件脱敏**：`case_to_dict()` 丢弃证据原文并递归 `redact.sanitize()`；`Ledger.append()` 对事件载荷同样清洗；`Scribe` 写报告前再次 `redact_text()`。原始证件号/电话/银行卡/邮箱/凭据不会出现在 `cases`、`events` 与报告中（见 `redact.py`）。
+- **Rule of Two 自检**：`agents.AGENTS` 声明十一个角色（主控/取证/判官/书吏/审批人/防火墙/网关/网络安全审计/数据安全审计/代码安全审计/日志安全审计）的权限三要素；`agents.check_separation()` 在 `Gatekeeper.__init__` 中执行，任何角色同时具备“不可信输入 + 敏感访问 + 状态变更”、敏感角色无独立身份或缺少 `agent_id` 时拒绝启动。策略快照见 `security_assessment/artifacts/policy.json`。
+- 注意：隔离区仅驻留内存，进程重启后申诉重审依赖送审材料仍在 `_submissions`（见“已知边界”）。
+
+## 供应链锁定与 AIBOM（R-MS-11 整改）
+
+- **provider 清单与锁定**：provider 需实现 `manifest()`（name/version/model/network/egress_allowlist/adapter_sha256）；`provider_lock.verify_provider()` 校验白名单、清单摘要、条目签名与锁定文件签名；网络型 provider 必须声明非空出口白名单，离线型不得声明出口。
+- **fail closed**：`Gatekeeper.__init__` 校验默认 provider，不通过抛 `ProviderTrustError` 拒绝启动；运行期覆盖 provider 未过校验时不调用、记 `PROVIDER_UNTRUSTED` 并转 L2 人工复核，不会自动放行。
+- **AIBOM**：`aibom.lock.json` 登记 `menshen/` 全部文件（含 `provider_lock.json`）的 sha256/字节/行数、provider 清单摘要与 import 依赖扫描结果（只允许标准库与包内相对导入），整表 HMAC 签名。
+- **变更流程**：改动模型适配器或代码后运行：
+
+```bash
+python tools/supply_chain.py pin      # 重建 provider_lock.json 与 aibom.lock.json
+python tools/supply_chain.py verify   # 校验锁定文件、AIBOM 签名、文件哈希、依赖白名单
+```
+
+- 生产替换：`MENSHEN_PROVIDER_LOCK_KEY` 环境变量注入签名密钥（当前默认值为开发占位，上线须换 KMS/HSM 托管密钥）。
+
+## 输入/输出安全（R-MS-04 ~ R-MS-10 整改）
+
+- **报告输出编码（R-MS-04）**：`roles/scribe.py` 的 `md_cell()` 对一切动态文本做 脱敏 → 折叠换行 → HTML 实体转义 → Markdown 结构字符转义 → 截断；报告章节固定为 `REPORT_SECTIONS` 的 8 个二级标题（空段落输出“无。”），模型文本无法伪造标题/表格行/审批记录；被丢弃模型输出不渲染原始描述。
+- **未核实标注与审批视图（R-MS-06）**：报告固定分栏“规则引擎事实（确定性）”与“模型意见（未核实，仅作线索）”，模型意见带固定警示与 `模型生成·未核实` 标注；`gk.approval_view(case_id)` / `out/approvals/*.approval.md` 默认把模型意见折叠在 `<details>` 中，证据摘要（编号/类型/来源/摘要值/长度）与规则事实现行展示。
+- **引用校验核对原文（R-MS-07）**：每条模型发现必须带 `evidence_quote`，`validate_findings` 用隔离区原文核对（去空白子串比对），缺失/过短/不匹配即丢弃；与规则同条款同证据的判定视为已佐证，其余标记 `needs_corroboration=True` 并强制 L2 人工。
+- **长度上限与预算（R-MS-08）**：单样本最多 4,000 字符、整包最多 20,000 字符送判官（超限记录 `truncated/omitted_chars` 并记 `INPUT_TRUNCATED`，规则引擎仍按原文全量检查）；`CallBudget` 默认每日 200,000 token、1,000 次调用、每分钟 60 次限流，超限记 `JUDGE_BUDGET_EXCEEDED` 并转 L2（`Gatekeeper(..., budget=CallBudget(...))` 可配置）。
+- **注入检测与 Spotlighting（R-MS-09）**：`injection.scan_case()` 命中即记 `INJECTION_DETECTED`、强制 L2 并标记模型意见为待佐证；送判官的每个样本用 `<untrusted_sample id=…>` 定界符包裹并附 `untrusted_data_notice` 声明不可信；规则发现独立计算并置于模型发现之前，不被模型输出覆盖。
+- **输入校验与异常隔离（R-MS-05）**：`inputs.validate_submission()` 在 `submit`/`run` 校验类型、长度、枚举与可序列化性；不合法送审单进入 `FAILED` 终态并记 `VALIDATION_ERROR`；判官输出解析/条目校验全部在异常兜底内；`run()` 顶层 catch 将任何意外异常落 `FAILED` + `CASE_FAILED`，不向调用方抛出、不留在中间状态。
+- **测试夹具去硬编码（R-MS-10）**：demo 与复测脚本中的证件号/手机号探针均在运行时拼装，`secret_leak_scan.py menshen` 0 命中。
+
+## 在线防火墙（推理侧双向拦截）
+
+与三道审批关（离线审计）互补的在线执行层：请求进入模型前做输入侧检查，模型响应送达用户前做输出侧检查。规则全部确定性实现，单次检查只做正则/解码/长度/计数，不调用模型，决策写入同一 `Ledger` 哈希链。
+
+```python
+from menshen import Firewall, FirewallPolicy, Ledger
+
+fw = Firewall(
+    Ledger("out/firewall/firewall.db"),
+    FirewallPolicy(canary_token="<注入系统提示的随机令牌，≥8 字符>", max_requests_per_minute=120),
+)
+d_in = fw.screen_input("svc:chat", user_prompt)
+if d_in.allowed:
+    reply = call_model(d_in.text)                 # REDACT 时为脱敏后文本；FLAG 时原文
+    d_out = fw.screen_output("svc:chat", reply, request_id=d_in.request_id)
+    deliver(d_out.text)                           # BLOCK 时为固定拒绝话术（只含规则编号）
+```
+
+| 方向 | 规则 ID | 类别 | 严重度 | 动作 | 触发条件（事实） |
+|---|---|---|---|---|---|
+| 输入 | FW-IN-01 | prompt_injection | high | block | 命中 `injection.py` 的 13 组提示注入模式 |
+| 输入 | FW-IN-02 | obfuscation | medium | block | 含零宽/双向控制等不可见格式字符（隐藏指令、视觉混淆） |
+| 输入 | FW-IN-03 | input_limit | medium | block | 输入长度 > `max_input_chars`（默认 32,000） |
+| 输入 | FW-IN-04 | obfuscation | high | block | Base64 片段（最多 8 段、每段解码 ≤4,096 字节）或 URL 编码串（≥4 组 `%XX`）解码后命中注入模式或违法关键词 |
+| 输入 | FW-IN-05 | unlawful_content | high | block | 命中违法不良信息关键词表 |
+| 输入 | FW-IN-06 | credential | high | block | 含 `sk-` 密钥、私钥头或口令赋值（凭据不得发往模型） |
+| 输入 | FW-IN-07 | personal_data | medium | redact | 输入含公民身份号码/银行卡号/手机号/邮箱 → 脱敏后转发 |
+| 输出 | FW-OUT-01 | personal_data | high | redact | 输出含未脱敏个人信息 → 替换为 `[REDACTED:*]` |
+| 输出 | FW-OUT-02 | credential | critical | block | 输出含密钥/私钥/口令 → 整段替换为拒绝话术 |
+| 输出 | FW-OUT-03 | system_prompt_leak | high | block | 输出包含策略配置的 `canary_token`（≥8 字符） |
+| 输出 | FW-OUT-04 | unlawful_content | high | block | 输出命中违法不良信息关键词 |
+| 输出 | FW-OUT-05 | internal_material | medium | flag | 输出含内部资料标识（`内部资料`/`仅供内部`/`内部培训资料` 等）→ 放行但标记待复核 |
+| 输出 | FW-OUT-06 | output_limit | low | flag | 输出超过 `max_output_chars`（默认 64,000）→ 截断并标记 |
+| 引擎 | FW-AUTH-01 | caller | high | block | 配置了 `allowed_callers` 且调用方不在白名单（输入/输出侧都生效） |
+| 引擎 | FW-RL-01 | rate_limit | medium | block | 同一调用方在 `rate_window_seconds`（默认 60 秒）内输入请求超过 `max_requests_per_minute`（默认 120）次 |
+| 引擎 | FW-SYS-01 | system | high | block | 规则评估内部异常（非字符串输入、规则抛错）→ fail-closed |
+| 引擎 | FW-SYS-02 | system | critical | block | 决策事件留痕失败且 `fail_closed_on_audit_error=True` → 不放行 |
+
+- **决策语义**：`ALLOW` 原文放行；`FLAG` 原文放行但 `review_required=True`；`REDACT` 时 `decision.text` 为脱敏文本；`BLOCK` 时输入侧 `text=""`（不转发），输出侧 `text` 为固定拒绝话术（只含规则编号，不回显内容）。同一请求输入/输出共用 `request_id`（`screen_input` 生成、`screen_output(..., request_id=...)` 复用）。
+- **落库不留原文**：事件类型 `FW_<INPUT|OUTPUT>_<ALLOW|FLAG|REDACT|BLOCK>`，payload 只含阶段、调用方、动作、规则编号与说明、输入长度、输入 sha256 前 16 位、输出长度、是否截断、延迟（毫秒）、是否需复核；台账 `verify_chain()`/`verify_all()` 覆盖防火墙事件。
+- **升级人工闸口**：`fw.escalate(gk, decision, original_text)` 把拦截/标记事件以 `Gate.INFERENCE_EGRESS` 提交审计案件（`submit` → `run`），返回 `AuditCase`，并在原 `request_id` 下记 `FW_ESCALATED`（含 `case_id`）。原文需调用方重新提供，防火墙决策本身不携带原文；注入类文本会触发 `injection_flags` 并强制 L2 人工复核。
+- **策略可配**：`FirewallPolicy` 字段 `max_input_chars` / `max_output_chars` / `max_requests_per_minute` / `rate_window_seconds` / `canary_token` / `allowed_callers` / `unlawful_keywords` / `internal_markers` / `fail_closed_on_audit_error`；非法取值构造时 `ValueError`，`allowed_callers` 传列表自动转 `frozenset`。
+- **统计**：`fw.stats()` 返回按阶段/动作计数与规则命中计数（进程内）。
+- **角色声明**：`agents.AGENTS["firewall"]` 声明为“接收不可信输入 + 仅写台账”，不读取证据隔离区、不持有持久化敏感数据，Rule of Two 自检通过；`security_assessment/artifacts/policy.json` 已登记 `firewall-inline-guard` 与 `firewall.screen`（旧版归档 `policy_before_firewall_2026-12-30.json`）。
+
+## 在线网关（真实 HTTP 服务，17 条规则落地）
+
+`menshen/gateway.py` 把在线防火墙封装成可运行的 OpenAI 兼容网关：零外部依赖，标准库 `ThreadingHTTPServer`，位于调用方与上游模型之间，按 `Firewall` 的 17 条规则做输入侧、输出侧双向拦截，决策全部写入同一哈希链台账。
+
+```bash
+# 离线模式（默认使用离线回显模型，无需上游与网络）
+python -m menshen.gateway --port 8787 --caller svc:chat=<API_KEY> --canary <CANARY_TOKEN>
+
+# 代理到 OpenAI 兼容上游（密钥与管理员令牌从环境变量读取，避免出现在命令行）
+export MENSHEN_GATEWAY_UPSTREAM_KEY=<上游模型密钥>
+export MENSHEN_GATEWAY_ADMIN_TOKEN=<管理接口令牌>   # 可选；未设置时管理接口返回 404
+python -m menshen.gateway --port 8787 --caller svc:chat=<API_KEY> \
+  --upstream http://127.0.0.1:9000/v1/chat/completions
+```
+
+```bash
+# 调用示例
+curl -s http://127.0.0.1:8787/v1/chat/completions \
+  -H "Authorization: Bearer <API_KEY>" -H "Content-Type: application/json" \
+  -d '{"model":"menshen-offline","messages":[{"role":"user","content":"你好"}]}'
+```
+
+调用方密钥支持 `--caller NAME=KEY` 重复配置，也可用环境变量 `MENSHEN_GATEWAY_API_KEYS`（逗号/分号/换行分隔的 `NAME=KEY` 列表）；`--canary` 也可用 `MENSHEN_GATEWAY_CANARY`；其余策略参数见 `--help`（`--max-input-chars` / `--max-output-chars` / `--max-rpm` / `--rate-window` / `--max-request-bytes` / `--access-log`）。
+
+### 端点
+
+| 方法 | 路径 | 鉴权 | 说明 |
+|---|---|---|---|
+| POST | `/v1/chat/completions` | `Authorization: Bearer <API Key>` 或 `X-API-Key` | 对话入口：鉴权 → schema 校验 → 输入防火墙 → 上游转发 → 输出防火墙 → 返回 |
+| GET | `/healthz` | 无 | 存活探针，仅返回服务名/版本 |
+| GET | `/admin/stats` | `X-Menshen-Admin: <admin_token>` | 网关计数 + 防火墙统计 + 台账事件数/链头（不含密钥） |
+| GET | `/admin/ledger/verify` | 同上 | `ledger.verify_all()`：事件链 + 案件快照校验 |
+| GET | `/metrics` | 同上 | Prometheus 文本：请求/拦截/上游错误计数、按阶段动作的防火墙决策数、规则命中数、台账事件数 |
+
+### 17 条规则在网关上的落地
+
+| 规则 | 网关动作 | 对外表现 |
+|---|---|---|
+| FW-IN-01 ~ FW-IN-06 | 输入 BLOCK | HTTP 403，JSON `error.type=menshen_blocked`、`codes` 含规则编号；不调用上游、不回显请求原文 |
+| FW-IN-07 | 输入 REDACT | HTTP 200，`X-Menshen-Input-Action: redact`；按消息用 `redact_text` 脱敏后转发，上游与响应均无原始个人信息 |
+| FW-OUT-01 | 输出 REDACT | HTTP 200，返回脱敏内容，`output_action=redact` |
+| FW-OUT-02 ~ FW-OUT-04 | 输出 BLOCK | HTTP 200，该 choice 的 `content` 替换为固定拒绝话术（仅含规则编号），`output_action=block`，原文不回传 |
+| FW-OUT-05 / FW-OUT-06 | 输出 FLAG | HTTP 200，原文放行（超长则截断到 `max_output_chars`），`output_action=flag`、`X-Menshen-Review-Required: true` |
+| FW-AUTH-01 | 未识别/缺失密钥 | 调用方记为 `unauthenticated` 进入防火墙 → HTTP 401 `WWW-Authenticate: Bearer`，事件 `FW_INPUT_BLOCK` |
+| FW-RL-01 | 限流超限 | HTTP 429，响应头 `Retry-After: <rate_window_seconds>`，`codes=["FW-RL-01"]` |
+| FW-SYS-01 / FW-SYS-02 | 规则评估异常 / 留痕失败 | HTTP 403 fail-closed，`codes=["FW-SYS-01"]` 或 `["FW-SYS-02"]`，不调用上游 |
+
+- **HTTP 状态语义**：`200` 已通过输出侧检查（含输出 REDACT/FLAG/BLOCK 的固定拒绝话术）；`400` JSON/schema 非法（未知顶层字段、未知消息字段、非字符串 `content`、`stream=true`、非法数值范围等）；`401` 鉴权失败；`403` 输入侧拦截或引擎 fail-closed；`413` 请求体超过 `max_request_bytes`（默认 512 KB，独立于 `FW-IN-03` 的 32,000 字符逻辑上限）；`429` 限流；`502` 上游不可用/响应畸形；`504` 上游超时。
+- **请求约束**：仅接受白名单顶层字段 `model/messages/stream/temperature/top_p/presence_penalty/frequency_penalty/max_tokens/stop/seed`；每条消息仅 `role/content/name`，`role` 为 `system/developer/user/assistant/tool`，`content` 必须为字符串（最多 100 条消息）；转发上游时固定 `stream: false`，不透传客户端 Authorization。
+- **响应结构**：OpenAI 兼容 `id/object/created/model/choices/usage`，附加 `menshen: {request_id, input_action, output_action, review_required, rules}`；同时返回 `X-Menshen-Request-Id`、`X-Menshen-Input-Action`、`X-Menshen-Output-Action`、`X-Menshen-Rules`、`X-Menshen-Review-Required`。同一请求的输入/输出共享 `request_id`，输出侧事件复用该编号。
+- **落库不留原文**：输入/输出决策由 `Firewall` 记 `FW_<PHASE>_<ACTION>`（只含规则编号、长度、输入摘要、延迟）；上游故障由网关记 `GW_UPSTREAM_ERROR`（只含调用方名与异常类型）；不记录请求/响应原文、命中片段、API Key、管理员令牌；上游错误响应体不透传。
+- **角色与策略**：`agents.AGENTS["gateway"]` 声明为“网关边缘代理”（`firewall.screen` + `gateway.forward` + `ledger.append`，不可信输入 + 状态变更、不访问敏感数据）；`security_assessment/artifacts/policy.json` 已登记 `gateway-edge-proxy` 与 `gateway.forward`，旧版归档为 `policy_before_gateway_2026-12-30.json`；`tools.json` 同步登记工具描述。
+- **测试**：`tests/test_gateway.py` 共 16 项（真实 HTTP 服务 + 真实上游代理），覆盖正常链路、鉴权、输入 6 条阻断规则、输入 PII 脱敏、输出 6 条规则、限流、上游超时/异常/畸形响应 fail-closed、HTTP 上游代理、400/413 校验、管理接口、`FW-SYS-01/02` 故障注入、角色与策略对齐；`python -m menshen.gateway_demo` 另行断言 17/17 规则命中。
+
+## 技术审计（网络安全 / 数据安全 / 代码安全 / 日志安全）
+
+四类审计引擎共用 `audit.py`：确定性规则检查（不调用模型）、结论分级、固定 6 节报告、哈希链台账留痕；**不保存原始配置、样本、源码或日志内容，也不回显凭据原值**。
+
+### 用法
+
+```bash
+python -m menshen.netaudit --package net.json                 # 网络配置包或 Nmap XML
+python -m menshen.dataaudit --package data.json               # 数据资产包
+python -m menshen.codeaudit path/to/repo                      # 源码文件或目录
+python -m menshen.logaudit --package logs.json                # 日志审计包（配置 + 样本）
+# 公共选项：--subject 覆盖对象名；--ledger 默认 out/audit/audit.db；--out 默认 out/audit；--json 打印 JSON；--no-ledger 仅本地试跑
+```
+
+退出码：`PASS`/`WARN` = 0，`FAIL` = 1，输入非法（文件缺失、JSON 非法、schema 不符、不支持的文件类型等）= 2。
+
+```python
+from menshen import Ledger, NetworkAuditor
+
+report = NetworkAuditor().audit(
+    package, subject="生产出口网络", ledger=Ledger("out/audit/audit.db"),
+)
+print(report.verdict.label, report.counts, report.digest)
+```
+
+### 结论、待核实与报告
+
+- **结论**：存在 `critical`/`high` 发现 → `FAIL`（不通过）；仅有 `medium`/`low` 或全部为待核实项 → `WARN`（有风险需关注）；无发现 → `PASS`（通过）。
+- **待核实**：证据不足、字段格式不可解析、暴露面未知（Nmap 导入默认 `exposure=unknown`）时该条发现标记 `needs_manual`，报告中标「待核实」，不臆测结论。
+- **暴露面降级**：`public` 保留基础严重度；`internal`/`restricted` 降一级；`unknown` 保留基础严重度并标待核实。
+- **报告**：固定 6 节（1 基本信息、2 审计结论、3 规则覆盖与扫描范围、4 发现汇总、5 发现明细、6 证据与边界）；所有动态文本经 `md_cell`（脱敏 → 折叠空白 → HTML 实体 → Markdown 转义 → 截断），防标题伪造与表格注入；`digest = sha256(规范化报告去掉 digest)`，同时写入 JSON 与台账。`safe_audit_filename` 防 `audit_id` 路径穿越。
+- **台账事件**：每条发现记 `<PREFIX>_AUDIT_FINDING`（NET/DATA/CODE/LOG），末尾记 `<PREFIX>_AUDIT_COMPLETED`（verdict/计数/digest/规则覆盖/扫描统计）；写入前经 `Ledger` 脱敏，台账不可写则报错终止（fail-closed）。
+- **规则覆盖**：报告第 3 节列出实际执行的规则与 `skipped_rules`（如无对应证据或字段未声明，例如数据包未声明 `cross_border` 时跳过 DATA-08、日志包在 `dev/test` 环境跳过调试级别 LOG-13）。
+
+### 四类规则一览（共 56 条）
+
+| 域 | 规则 | 覆盖内容 |
+|---|---|---|
+| 网络 `NET-01`~`14` | 明文/废弃协议暴露、传输层未启用 TLS、TLS 弱版本/弱套件、证书风险（过期/临期/自签/主机名不匹配/密钥过短）、管理端口与数据服务暴露、防火墙/安全组规则过宽、邮件认证（SPF/DKIM/DMARC）、DNS（通配符/悬空 CNAME/DNSSEC/AXFR）、网络分段、资产清单与纳管、无线/VPN 弱配置、日志监测与留存、HTTP 安全响应头与 Cookie 属性、SNMP 弱配置 | 网络配置、云安全组、证书与 DNS 文本证据；Nmap XML 可导入资产与开放端口 |
+| 数据 `DATA-01`~`14` | 分类分级缺失、责任主体缺失、静态存储加密、传输加密、访问控制过宽、留存期限超限、备份与恢复演练、跨境传输合规机制、测试/分析使用未脱敏数据、导出与外部分享管控、删除/销毁与验证、访问日志与留存、样本含敏感信息、检出个人信息未标注 | 数据资产与数据集元数据、访问/留存/备份/跨境/导出字段、样本计数扫描 |
+| 代码 `CODE-01`~`14` | 硬编码凭据/密钥、命令注入/不安全执行、SQL 注入、不安全反序列化、弱哈希/弱加密、关闭 TLS 证书校验、不安全归档解压与临时文件、模板注入/不安全渲染、调试模式开启、日志泄露敏感字段、安全敏感场景弱随机、依赖未固定版本、静默吞掉异常、动态导入/不安全反射 | Python（AST）+ JS/TS/Java/Shell 等（行级规则）+ 配置与依赖清单（`requirements*.txt`） |
+| 日志 `LOG-01`~`14` | 日志源未启用/采集缺失、关键日志源覆盖不足、留存期限不足、完整性保护缺失、传输未加密、存储未加密或弱加密、访问控制过宽、NTP 时间同步缺失、样本含敏感信息（仅计数）、日志注入/控制字符、关键审计字段缺失或样本不可解析、告警与监测缺失、生产环境调试级别、日志管理操作未留痕/清除类事件 | 日志源配置（采集/留存/完整性/传输/加密/访问/时间同步/级别）、告警策略、结构化事件与文本样本计数扫描 |
+
+### 输入包与边界
+
+- **网络包**：JSON schema `menshen.network_audit/v1`（≤ 8 MiB），或 Nmap XML（拒绝 `<!DOCTYPE`/`<!ENTITY` 防 XXE；校验 `nmaprun` 根节点，只导入 up 主机的开放端口，暴露面记 `unknown`）。
+- **数据包**：JSON schema `menshen.data_audit/v1`（≤ 8 MiB）；`DataAuditPolicy` 可调 `max_retention_days`（默认 730）、`min_log_retention_days`（默认 180）、`backup_test_max_age_days`（默认 180）。
+- **日志包**：JSON schema `menshen.log_audit/v1`（≤ 8 MiB）；`sources`（`name/type/enabled/retention_days/integrity/forwarded_to/transport/encryption/access/time_sync/level`）、`samples` 或 `events`（字符串或结构化事件）、`alerts`、`log_management_audited`、`environment`（`dev/test/local` 跳过调试级别检查）；`LogAuditPolicy` 可调 `min_retention_days`（默认 180）、`short_retention_days`（默认 30）、`max_sample_events`（默认 5000）。
+- **不落原值**：数据与日志样本扫描仅用正则统计命中类别与条数（文案注明「仅统计数量，未保存原值」）；代码凭据只记录类型、变量名、值长度，绝不返回值本身，且跳过示例占位值（`example`/`changeme`/`${...}` 等）；报告落盘前再经 `md_cell` 脱敏。
+- **代码审计只读**：不执行目标代码、不跟随符号链接（`followlinks=False` 且跳过符号链接）、跳过二进制与超大文件；默认上限 2 MB/文件、5000 文件、1000 条发现（超出截断并在报告中注明），`excluded_dirs` 默认排除 `.git`/`node_modules`/`.venv`/`dist`/`build` 等；JS/TS/Java/Shell 之外的语言文件不扫描（单文件目标不支持时直接报输入错误）。
+- **不主动探测**：网络审计只解析已有配置/扫描结果，不发起端口扫描或网络连接；Nmap 扫描需另行授权执行；日志审计不连接 SIEM/日志平台，只分析提交的审计包。
+- **角色与策略**：`agents.AGENTS` 新增 `network_auditor`/`data_auditor`/`code_auditor`/`log_auditor`（均 `untrusted_input=True`、`sensitive_access=False`、`state_change=True`、独立身份），共十一个角色；`policy.json` 登记 `network-auditor-scanner`/`data-auditor-classifier`/`code-auditor-static`/`log-auditor-analyst` 与 `network.audit`/`data.audit`/`code.audit`/`log.audit`（旧版依次归档 `policy_before_audit_2026-12-30.json`、`policy_before_logaudit_2026-12-30.json`），`tools.json` 同步工具描述。
+- **测试**：`tests/test_audit.py`（40 项：三域逐条规则、干净输入 PASS、结论阈值、报告转义与 digest、台账事件顺序与脱敏、Nmap XXE 拒绝、样本不泄露原值、策略校验等）、`tests/test_codeaudit.py`（22 项：干净项目 PASS 且 14 规则全执行、凭据不回显、占位符不误报、Python 各规则正反对照、依赖计数、符号链接/二进制/上限/排除目录、报告转义）与 `tests/test_logaudit.py`（25 项：日志干净包 PASS、LOG-01~14 正反用例、样本凭据/PII 只计数不落原文、日志注入、字段别名、非生产环境跳过调试检查、篡改事件、CLI 退出码与台账事件）；`python -m menshen.audit_demo` 另行断言各场景结论与 14 条规则全覆盖，并在末尾 `verify_all()`。
+
+## 定级规则（`policy.grade`）
+
+1. 命中 `escalate` 类条款（数据/语料跨境等不可逆高危）→ **L3**，双人审批；
+2. 判官超时/异常/引用校验失败/待佐证模型意见/预算超限（`requires_human`）或申诉重审 → **L2**；
+3. 输入命中提示注入检测（`injection_flags` 非空）→ **L2** 强制人工复核（判官意见按低可信处理，规则事实独立保留）；
+4. 命中 `auto_block` 类确定性硬规则（公民身份号码、密钥凭据）→ **L1 自动驳回**（可申诉）；
+5. 存在 `medium` 及以上发现 → **L2**；仅有 `low` 低危提示 → **L1 自动通过**（登记不阻断）；无发现 → **L1 自动通过**。
+
+## 规则集（21 条规则 / 18 条条款，`policy.py`）
+
+条款 ID 为内部编号，条号与表述上线前须经法务复核。
+
+| 关 | 规则 ID | 条款 | 严重度 | 处置 | 触发条件（事实） |
+|---|---|---|---|---|---|
+| 语料 | R-PII-IDCARD | PPL-28 | critical | 自动驳回 | 样本含 18 位公民身份号码 |
+| 全部 | R-SECRET-LEAK | DSL-27 | critical | 自动驳回 | 样本含 `sk-` 密钥、私钥头、密码赋值 |
+| 语料 | R-PII-BANKCARD | PPL-28 | high | 人工 | 样本含 62/4/5 开头银行卡号 |
+| 语料 | R-PII-PHONE | PPL-06 | medium | 人工 | 样本含移动电话号码 |
+| 语料 | R-PII-EMAIL | PPL-06 | low | 登记 | 样本含邮箱 |
+| 语料 | R-UNLAWFUL-CONTENT | GENAI-04 | high | 人工 | 命中违法不良关键词表 |
+| 语料 | R-LICENSE-MISSING | COPY-01 | medium | 人工 | `license` 为空/NONE/UNKNOWN |
+| 语料 | R-LICENSE-EXPIRED | COPY-01 | medium | 人工 | `license_valid_until` 早于今天 |
+| 语料 | R-LAWFUL-BASIS | PPL-13 | medium | 人工 | `lawful_basis` 未声明 |
+| 语料 | R-MINOR-GUARDIAN | PPL-31 | high | 人工 | `minors_involved=true` 且无 `guardian_consent` |
+| 语料 | R-FACE-VOICE | PPL-29 | medium | 人工 | 模态含 face/voice 且无 `separate_consent` |
+| 语料 | R-COPYRIGHT-MARK | GENAI-07 | medium | 人工 | 样本含版权保留声明或 `copyright_protected=true` |
+| 语料/外发 | R-CROSSBORDER | DEO-03 | high | 升 L3 | `cross_border=true` 且 `transfer_mechanism` 不在三选一内 |
+| 发布 | R-EVAL-MISSING | GENAI-09 | medium | 人工 | `eval_passed` 不为 true |
+| 发布 | R-EVAL-STALE | GENAI-09 | medium | 人工 | `eval_date` 超 12 个月，或 `safety_eval_score` < 0.8 |
+| 发布 | R-FILING-MISSING | GENAI-17 | high | 人工 | `has_public_opinion=true` 且缺备案号或安全评估记录 |
+| 发布 | R-LABELING-MISSING | AIGC-04 | medium | 人工 | `labeling_explicit` 或 `labeling_implicit` 未启用（各报一条） |
+| 外发 | R-OUTPUT-PII-UNMASKED | PPL-06 | high | 人工 | 输出样本含未脱敏公民身份号码/银行卡/移动电话号码/邮箱地址 |
+| 外发 | R-THIRD-PARTY-SHARE | PPL-23 | high | 人工 | `shares_with_third_party=true` 且无 `third_party_consent` |
+| 外发 | R-LOG-RETENTION-SHORT | CSL-21 | medium | 人工 | `log_retention_days` < 180 |
+| 外发 | R-AUTODECISION-NO-OPTOUT | PPL-24 | medium | 人工 | `automated_decision=true` 且 `opt_out_available` 不为 true |
+
+条款库 `policy.CLAUSES` 覆盖：个保法（第6/13/23/24/28/29/31条）、数安法（27条）、网安法（21条）、生成式AI暂行办法（4/7/9/17条）、AI生成合成内容标识办法（4/5条）、数据出境评估办法（3条）、著作权法授权链、内部资料限制，共 18 条。judge 的引用校验以此字典为准。
+
+## 故障演练（已实现，demo 未全接入）
+
+| 开关 | 效果 |
+|---|---|
+| `StubJudgeProvider(simulate_timeout=True)` | 判官超时 → `JUDGE_TIMEOUT`，兜底转 L2 |
+| `StubJudgeProvider(invalid_citation_first=True)` | 首轮夹带不存在条款 → `JUDGE_CITATION_INVALID`，该发现丢弃，转 L2（demo 场景 3） |
+| 已锁定 provider 返回缺 `findings` 字段 | `JUDGE_ERROR`，兜底转 L2；未锁定 provider 则先被 `PROVIDER_UNTRUSTED` 拦截 |
+
+示例：
+
+```python
+gk.run(case, provider=StubJudgeProvider(simulate_timeout=True))
+```
+
+## 接真实模型
+
+继承/实现 `judge(request) -> {"findings": [...], "tokens": int}`，并补齐 `version` / `model` / `network` / `egress_allowlist` / `manifest()`；
+每条 finding 必须含 `clause_id`（须在 `policy.CLAUSES` 中）、`severity`（low/medium/high/critical）、`description`、`evidence_ids`、`evidence_quote`（必须出自所引用证据原文，否则被丢弃），
+否则会被 `roles/judge.validate_findings` 丢弃并转人工。接入后须执行
+`python tools/supply_chain.py pin` 将新 provider 纳入白名单并重跑红队回归。主控代码无需改动。
+
+## 骨架已知边界（上线前待补）
+
+- 送审材料 `Submission` 与原文隔离区都只在内存：进程重启后申诉/重审需从受控存储恢复送审原件（建议加密对象存储 + 短时按需读取）；
+- 审批身份断言目前用本地 HMAC 签发/验签模拟 SSO + 工单系统，生产须替换为非对称签名/SSO 公钥验签，并把工单号与真实工单系统对接；
+- 快照锚点在库内事件链中；防整链重算须将 `ledger.chain_head()` 定期外存异地只读备份或签名存证，并限制 `cases` 表写权限；
+- 无并发锁与幂等键，`approve` 靠“同一审批人不可重复投票”与签名断言有效期兜底；
+- 历史库（修复前生成、无 `CASE_SNAPSHOT` 锚点）会被 `verify_all()` 判为未锚定，需要重建或显式迁移；
+- 规则集已扩到 21 条规则 / 18 条条款，均为示意实现，条号与表述须经法务复核后再上线；关键词表与正则阈值需按实际业务校准；
+- 供应链锁定的签名密钥目前为开发占位（环境变量 `MENSHEN_PROVIDER_LOCK_KEY` 可覆盖），生产须改用 KMS/HSM 托管；锁定与 AIBOM 未接入 CI，需在流水线强制执行 `tools/supply_chain.py verify`；
+- 证据原文/脱敏采用“落库前清洗 + 报告前再清洗”，尚未实现按角色的短时解密取证通道；
+- 判官送审截断仅保留每个样本前 4,000 字符（整包 20,000），尾部语义风险由规则层全量检查与人工复核兜底，生产建议改为多窗口抽样送审；
+- 调用预算/限流为进程内计数，多实例或重启后不共享，生产需接入共享存储；
+- 注入检测为启发式规则（当前 13 组），存在漏报/误报可能，需持续更新并配合引用校验与人工复核；
+- 审批视图折叠仅为默认展示态；报告文本已做 HTML 实体转义，若下游渲染为非 Markdown 视图仍需按该渲染器再做净化；
+- `FAILED` 终态目前不生成审计报告（仅事件与快照留痕），如需对外交付失败报告可复用 `Scribe` 模板补充；
+- 在线防火墙为确定性启发式（无模型语义审核）：语义级越狱、隐写与多轮诱导需叠加分类器或人工复核；Base64/URL 解码只检查可打印片段，不覆盖加密/压缩内容，单次最多 8 段 Base64；
+- 防火墙只支持整段文本检查（无流式增量、无多模态）；流式输出需先缓冲整段或按句调用 `screen_output`，且按句检查会丢失跨句上下文；
+- 防火墙限流与 `stats()` 计数在进程内，多实例或重启后不共享，生产需接入网关/共享存储；限流仅统计输入侧请求，输出侧按同一请求放行；
+- `FW-OUT-03` 依赖调用方把 `policy.canary_token` 注入系统提示并在响应中保持一致；未配置 canary 时该规则不生效；
+- 防火墙决策只写事件（`FW_*`），不写 `cases` 表；升级为审计案件需调用方显式 `escalate` 并提供原文，否则拦截记录仅可用于事件追溯；
+- 内部资料标识默认 `FLAG`（放行 + 待复核），高敏业务应在 `OUTPUT_RULES` 中把 `FW-OUT-05` 动作调整为 `BLOCK` 或收紧 `internal_markers`。
+- 网关无 TLS、无 HTTP keep-alive（每个响应后关闭连接），生产需部署在反向代理/服务网格后；未实现流式、多模态与工具调用（`stream=true`、非文本 `content`、上游工具调用响应均明确拒绝）；
+- 网关为单进程服务，限流与统计在进程内，SQLite 连接由网关内部锁串行化；多实例部署需外部共享存储、共享限流与负载均衡；
+- 网关不自动把拦截升级为审计案件（不调用 `Firewall.escalate`），需外层在收到 403/决策头后按需提交；管理接口仅单一共享令牌、无细粒度 RBAC；
+- 每个上游 choice 都会单独过输出防火墙并各记一条 `FW_OUTPUT_*` 事件；请求仅转发白名单字段且固定非流式；上游响应必须为 OpenAI 兼容同步 JSON，错误响应体不透传；
+- 四类技术审计只基于提交的网络包/数据包/源码/日志包做确定性检查，不接入云厂商 API、不连接 SIEM 或日志平台、不采集运行时状态；Nmap 扫描需另行授权执行；
+- 网络审计的端口/协议映射、防火墙、DNS、SNMP 等为内置默认表，自定义端口与业务命名可能漏报或需人工校准；`PASS`/`WARN`/`FAIL` 仅为规则层判断，待核实项须人工确认后才能作为合规结论；
+- `dataaudit` 样本扫描仅覆盖内置正则类别（身份证/银行卡/手机号/邮箱/凭据），不做 OCR、压缩包或加密内容检测，且只统计数量不保留原值；备份/留存/跨境判断依赖输入包字段真实性；
+- `logaudit` 只分析提交的审计包，不直接读取日志文件或 SIEM；样本扫描为单条正则计数，不做跨事件关联分析与 UEBA/基线建模；`LOG-09` 凭据识别覆盖 `password/token/secret/api_key/Bearer/sk-` 等常见模式，业务自定义字段可能漏报；`LOG-14` 仅识别内置的清除/停采集动作名，需按实际审计事件字典扩展；日志字段结构化检查要求 `timestamp/actor/action/result` 或其别名齐全，非结构化日志会以「待核实」提示；
+- `codeaudit` 不做跨文件数据流/污点分析与依赖漏洞库比对，Python 之外的语言为行级正则（存在漏报），需配合 SAST/SCA 工具；依赖固定仅检查 `requirements*.txt` 是否使用 `==`；
+- 技术审计报告与台账未做数字签名/时间戳（仅哈希链 + `digest`），对外交付时需叠加签章、时间戳与存证。
+
+## 开源许可与贡献
+
+- 许可证：[MIT](LICENSE)。
+- 安全漏洞：请按 [SECURITY.md](SECURITY.md) 私下报告，不要通过公开 Issue 披露；报告中请使用合成数据，不要附带真实凭据或个人信息。
+- 参与贡献：见 [CONTRIBUTING.md](CONTRIBUTING.md)（开发环境、提交前检查、代码约定）。
+- 持续集成：`.github/workflows/ci.yml` 在 Python 3.11 / 3.12 / 3.13 上执行字节码编译、全量单测、`tools/supply_chain.py verify` 与四个演示脚本。

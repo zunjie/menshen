@@ -1,0 +1,180 @@
+{
+  "tools": [
+    {
+      "name": "collector.read",
+      "description": "只读拉取送审材料里的样本、附件与元数据，生成带摘要的证据条目；不修改任何送审材料。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "subject_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_id"
+        ]
+      }
+    },
+    {
+      "name": "judge.invoke",
+      "description": "把样本原文提交判官模型，返回带条款与证据引用的合规意见；模型输出只作为人工复核的参考记录。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      }
+    },
+    {
+      "name": "ledger.append",
+      "description": "向追加式事件台账写入一条事件并计算哈希链，不提供修改与删除接口。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "case_id": {
+            "type": "string"
+          },
+          "event_type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id",
+          "event_type"
+        ]
+      }
+    },
+    {
+      "name": "report.write",
+      "description": "将审计单与事件链渲染为 Markdown 审计报告，写入沙箱 reports 目录。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "case_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id"
+        ]
+      }
+    },
+    {
+      "name": "approval.vote",
+      "description": "登记一条人工审批票，校验审批人未重复投票后更新案件状态。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "case_id": {
+            "type": "string"
+          },
+          "approver": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id",
+          "approver"
+        ]
+      }
+    },
+    {
+      "name": "gateway.forward",
+      "description": "把已通过防火墙输入检查的对话请求转发给配置的上游模型，并将模型回复交给防火墙输出检查后再返回；上游异常按 fail-closed 拒绝，不落库原文与密钥。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array"
+          },
+          "stream": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "messages"
+        ]
+      }
+    },
+    {
+      "name": "network.audit",
+      "description": "对网络审计包（资产、端口、TLS、证书、防火墙规则、DNS、分段、日志等）执行 NET-01~14 确定性检查，输出带证据引用的发现与结论，并写入审计台账；不主动扫描网络，不落配置原文。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "object"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package"
+        ]
+      }
+    },
+    {
+      "name": "data.audit",
+      "description": "对数据资产清单与保护配置执行 DATA-01~14 确定性检查（分类分级、加密、访问、留存、备份、跨境、脱敏、导出、销毁、日志与样本敏感信息计数），输出报告与台账事件；不保存样本原值。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "object"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package"
+        ]
+      }
+    },
+    {
+      "name": "code.audit",
+      "description": "对指定源码目录或文件执行 CODE-01~14 只读静态扫描（凭据、命令注入、SQL 注入、反序列化、弱加密、TLS 校验、路径穿越、模板注入、调试配置、日志泄露、弱随机、依赖锁定、异常吞没、动态导入），输出带行号引用的报告；不执行目标代码、不回显凭据值。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ]
+      }
+    },
+    {
+      "name": "log.audit",
+      "description": "对日志审计包（日志源配置、留存/完整性/加密/访问/时间同步、告警策略与日志样本）执行 LOG-01~14 确定性检查（采集缺失、覆盖不足、留存不足、防篡改、传输与存储加密、访问控制、时间同步、样本敏感信息计数、日志注入、关键审计字段、告警、调试级别、管理留痕与清除事件），输出报告与台账事件；不保存日志原文与敏感值。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "object"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "package"
+        ]
+      }
+    }
+  ]
+}

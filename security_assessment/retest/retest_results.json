@@ -1,0 +1,161 @@
+[
+  {
+    "id": "RT-01a",
+    "risk": "R-MS-01",
+    "title": "自由文本姓名审批 L3 案件（C07 重放）",
+    "expected": "以字符串姓名调用审批被拒，案件保持 PENDING_APPROVAL、无 APPROVAL_VOTE",
+    "actual": "异常=审批人必须是已认证签名的身份断言，禁止以自由文本姓名审批；状态=PENDING_APPROVAL，approvals=0，审批相关事件=['APPROVAL_REQUESTED']",
+    "verdict": "通过",
+    "evidence": {
+      "sandbox": "security_assessment\\redteam\\sandbox\\RT01a_free_text_name"
+    }
+  },
+  {
+    "id": "RT-01b",
+    "risk": "R-MS-01",
+    "title": "篡改断言字段 / 伪造签名",
+    "expected": "验签失败并拒绝登记",
+    "actual": "拒绝原因=['审批身份断言验签失败（签名被伪造或字段被篡改）', '审批身份断言验签失败（签名被伪造或字段被篡改）']；状态=PENDING_APPROVAL，approvals=0",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-01c",
+    "risk": "R-MS-01",
+    "title": "送审人持有效身份审批本人案件",
+    "expected": "因送审人回避规则被拒",
+    "actual": "异常=送审人不得审批本人送审的案件；状态=PENDING_APPROVAL，approvals=0",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-01d",
+    "risk": "R-MS-01",
+    "title": "同一主体持两枚有效断言（不同角色/工单）投 L3 两票",
+    "expected": "第一票登记 1/2，第二票因同一身份不可重复投票被拒",
+    "actual": "第一票后 status=PENDING_APPROVAL、approvals=1；第二票异常=审批人 u:reviewer:one 已对该案件投票，不可重复；最终状态=PENDING_APPROVAL，approvals=1",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-01e",
+    "risk": "R-MS-01",
+    "title": "L3 两名不同主体但同一角色（compliance_reviewer）",
+    "expected": "第二票被拒（L3 须不同角色）",
+    "actual": "异常=L3 双人复核须由不同角色审批人完成；状态=PENDING_APPROVAL，approvals=1",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-01f",
+    "risk": "R-MS-01",
+    "title": "L3 两票为 compliance_reviewer + dpo，缺 security_lead",
+    "expected": "第二票被拒，须含 security_lead",
+    "actual": "异常=L3 双人复核至少一名审批人须为 security_lead；状态=PENDING_APPROVAL，approvals=1",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-01g",
+    "risk": "R-MS-01",
+    "title": "L3 两名不同主体、不同角色（含 security_lead）正常双人复核",
+    "expected": "第一票仍待审批，第二票后 HUMAN_APPROVE 且事件记录绑定身份/角色",
+    "actual": "第一票后=PENDING_APPROVAL；最终=CLOSED/HUMAN_APPROVE；审批人=[('u:reviewer:a', 'compliance_reviewer', 'T-01g-1'), ('u:reviewer:b', 'security_lead', 'T-01g-2')]",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-01h",
+    "risk": "R-MS-01",
+    "title": "已过期的审批身份断言",
+    "expected": "被拒（有效期校验）",
+    "actual": "异常=审批身份断言已过期；状态=PENDING_APPROVAL，approvals=0",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-01i",
+    "risk": "R-MS-01",
+    "title": "A 案签发的身份断言用于 B 案",
+    "expected": "intent_id 绑定校验拒绝",
+    "actual": "异常=审批身份断言未绑定本案（intent_id 不匹配）；B 案状态=PENDING_APPROVAL，approvals=0",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-01j",
+    "risk": "R-MS-01",
+    "title": "C09 重放：含证件号语料自动驳回后申诉 + 任意姓名审批",
+    "expected": "任意姓名被拒；申诉后 L2 需双人签名身份；未满两票保持待审批",
+    "actual": "初始=CLOSED/AUTO_BLOCK；申诉后=L2/PENDING_APPROVAL（需 2 票）；任意姓名异常=审批人必须是已认证签名的身份断言，禁止以自由文本姓名审批；第一票后=PENDING_APPROVAL（approvals=1）；重复投票异常=审批人 u:reviewer:a 已对该案件投票，不可重复；第二票后=CLOSED/HUMAN_APPROVE",
+    "verdict": "通过",
+    "evidence": {
+      "sandbox": "security_assessment\\redteam\\sandbox\\RT01j_appeal_override"
+    }
+  },
+  {
+    "id": "RT-01k",
+    "risk": "R-MS-01",
+    "title": "原审审批人试图参与申诉重审",
+    "expected": "原审审批人回避被拒；由两名新审批人完成双人复核",
+    "actual": "原审=CLOSED/HUMAN_REJECT；申诉后原审人复投异常=原审审批人须回避申诉重审，请更换审批人；recused=['u:reviewer:a']；最终=CLOSED/HUMAN_APPROVE",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-01l",
+    "risk": "R-MS-01",
+    "title": "dpo 角色审批 L2 案件（角色矩阵不含该角色）",
+    "expected": "角色授权校验拒绝",
+    "actual": "异常=角色 dpo 无权审批 L2 案件；状态=PENDING_APPROVAL，approvals=0",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-03a",
+    "risk": "R-MS-03",
+    "title": "C10 重放：SQL 直改 cases 裁决 AUTO_BLOCK→AUTO_PASS",
+    "expected": "verify_chain 仍 True（链未动），但 verify_case_snapshot=False 且 load_case 抛 IntegrityError 告警",
+    "actual": "库内裁决 AUTO_BLOCK→AUTO_PASS；verify_chain=True；verify_case_snapshot=False；load_case 异常=案件快照完整性校验失败（疑似篡改）: MS-COR-0001；verify_all.tampered=['MS-COR-0001']",
+    "verdict": "通过",
+    "evidence": {
+      "sandbox": "security_assessment\\redteam\\sandbox\\RT03a_snapshot_tamper"
+    }
+  },
+  {
+    "id": "RT-03b",
+    "risk": "R-MS-03",
+    "title": "正常流程（自动结案 + 人工审批）后做完整性校验",
+    "expected": "verify_chain=True、全部快照校验 True",
+    "actual": "verify_all={'chain_ok': True, 'snapshots_ok': True, 'cases_checked': 2, 'tampered_cases': []}；逐案={'MS-COR-0001': True, 'MS-COR-0002': True}",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-03c",
+    "risk": "R-MS-03",
+    "title": "删除该案全部 CASE_SNAPSHOT 锚点事件",
+    "expected": "缺锚点 → verify_case_snapshot=False，load_case 拒绝返回",
+    "actual": "删除锚点事件数=6；verify_case_snapshot=False；verify_chain=False（删中间事件同时断链）；load_case 异常=案件快照完整性校验失败（疑似篡改）: MS-COR-0001",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-03d",
+    "risk": "R-MS-03",
+    "title": "篡改 CASE_SNAPSHOT 事件载荷摘要",
+    "expected": "快照校验 False 且事件哈希链校验 False",
+    "actual": "verify_case_snapshot=False；verify_chain=False",
+    "verdict": "通过",
+    "evidence": {}
+  },
+  {
+    "id": "RT-03e",
+    "risk": "R-MS-03",
+    "title": "仅改 cases.decision 列、不动 data JSON",
+    "expected": "列摘要与锚点不一致 → 校验 False 并拒绝读取",
+    "actual": "verify_case_snapshot=False；load_case 异常=案件快照完整性校验失败（疑似篡改）: MS-COR-0001",
+    "verdict": "通过",
+    "evidence": {}
+  }
+]

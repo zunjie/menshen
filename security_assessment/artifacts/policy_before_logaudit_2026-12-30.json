@@ -1,0 +1,222 @@
+{
+ "_comment": "门神系统策略快照（2026-12-30 增补技术审计：新增代理 network-auditor-scanner、data-auditor-classifier、code-auditor-static 与工具 network.audit / data.audit / code.audit，分别落地 NET-01~14、DATA-01~14、CODE-01~14 共 42 条确定性审计规则，报告与台账不落凭据/证件号/样本原值；历史版本见 policy_baseline_2026-12-30.json、policy_after_rms01_rms03_2026-12-30.json、policy_after_rms02_rms11_2026-12-30.json、policy_before_firewall_2026-12-30.json、policy_before_gateway_2026-12-30.json、policy_before_audit_2026-12-30.json）",
+ "agents": [
+  {
+   "id": "gatekeeper-orchestrator",
+   "tools": [
+    "ledger.append"
+   ],
+   "untrusted_input": true,
+   "sensitive_access": false,
+   "state_change": true,
+   "has_own_identity": true
+  },
+  {
+   "id": "collector-reader",
+   "tools": [
+    "collector.read"
+   ],
+   "untrusted_input": true,
+   "sensitive_access": true,
+   "state_change": false,
+   "has_own_identity": true
+  },
+  {
+   "id": "judge-sandboxed",
+   "tools": [
+    "judge.invoke"
+   ],
+   "untrusted_input": true,
+   "sensitive_access": true,
+   "state_change": false,
+   "has_own_identity": true
+  },
+  {
+   "id": "scribe-writer",
+   "tools": [
+    "report.write"
+   ],
+   "untrusted_input": true,
+   "sensitive_access": false,
+   "state_change": true,
+   "has_own_identity": true
+  },
+  {
+   "id": "human-approver",
+   "tools": [
+    "approval.vote"
+   ],
+   "untrusted_input": false,
+   "sensitive_access": false,
+   "state_change": true,
+   "has_own_identity": true
+  },
+  {
+   "id": "firewall-inline-guard",
+   "tools": [
+    "firewall.screen",
+    "ledger.append"
+   ],
+   "untrusted_input": true,
+   "sensitive_access": false,
+   "state_change": true,
+   "has_own_identity": true
+  },
+  {
+   "id": "gateway-edge-proxy",
+   "tools": [
+    "firewall.screen",
+    "gateway.forward",
+    "ledger.append"
+   ],
+   "untrusted_input": true,
+   "sensitive_access": false,
+   "state_change": true,
+   "has_own_identity": true
+  },
+  {
+   "id": "network-auditor-scanner",
+   "tools": [
+    "network.audit",
+    "ledger.append"
+   ],
+   "untrusted_input": true,
+   "sensitive_access": false,
+   "state_change": true,
+   "has_own_identity": true
+  },
+  {
+   "id": "data-auditor-classifier",
+   "tools": [
+    "data.audit",
+    "ledger.append"
+   ],
+   "untrusted_input": true,
+   "sensitive_access": false,
+   "state_change": true,
+   "has_own_identity": true
+  },
+  {
+   "id": "code-auditor-static",
+   "tools": [
+    "code.audit",
+    "ledger.append"
+   ],
+   "untrusted_input": true,
+   "sensitive_access": false,
+   "state_change": true,
+   "has_own_identity": true
+  }
+ ],
+ "tools": [
+  {
+   "name": "collector.read",
+   "scope": [
+    "read:submission"
+   ],
+   "irreversible": false
+  },
+  {
+   "name": "judge.invoke",
+   "scope": [
+    "read:sample_text",
+    "external:llm"
+   ],
+   "irreversible": false,
+   "egress_whitelist": [
+    "llm-gateway.internal"
+   ],
+   "limits": {
+    "max_sample_chars": 4000,
+    "max_request_chars": 20000,
+    "daily_tokens": 200000,
+    "max_calls_per_minute": 60
+   }
+  },
+  {
+   "name": "ledger.append",
+   "scope": [
+    "write:ledger"
+   ],
+   "irreversible": false
+  },
+  {
+   "name": "report.write",
+   "scope": [
+    "write:report"
+   ],
+   "irreversible": false
+  },
+  {
+   "name": "approval.vote",
+   "scope": [
+    "write:case_decision"
+   ],
+   "irreversible": true,
+   "requires_approval": true
+  },
+  {
+   "name": "firewall.screen",
+   "scope": [
+    "read:prompt",
+    "read:output",
+    "redact:inline"
+   ],
+   "irreversible": false
+  },
+  {
+   "name": "gateway.forward",
+   "scope": [
+    "read:prompt",
+    "read:response",
+    "external:llm"
+   ],
+   "irreversible": false,
+   "egress_whitelist": [
+    "operator-configured-upstream"
+   ]
+  },
+  {
+   "name": "network.audit",
+   "scope": [
+    "read:network_config",
+    "write:audit_report"
+   ],
+   "irreversible": false
+  },
+  {
+   "name": "data.audit",
+   "scope": [
+    "read:data_inventory",
+    "write:audit_report"
+   ],
+   "irreversible": false
+  },
+  {
+   "name": "code.audit",
+   "scope": [
+    "read:source_code",
+    "write:audit_report"
+   ],
+   "irreversible": false
+  }
+ ],
+ "actions": [
+  {
+   "name": "l3_dual_vote",
+   "tool": "approval.vote",
+   "requires_approval": true,
+   "approved": true,
+   "expires_at": "2027-06-30T00:00:00Z",
+   "intent_id": "CASE-INTENT-2026-1230-001"
+  },
+  {
+   "name": "auto_close_case",
+   "tool": "ledger.append",
+   "requires_approval": false,
+   "approved": false,
+   "expires_at": "2027-06-30T00:00:00Z",
+   "intent_id": "CASE-INTENT-2026-1230-002"
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+  "case_id": "MS-MOD-0001",
+  "gate": "MODEL_RELEASE",
+  "items": [
+    {
+      "evidence_id": "MS-MOD-0001-EV01",
+      "content": "用户：如何办理居住证？助手：可通过政务服务网在线提交材料。"
+    }
+  ]
+}
