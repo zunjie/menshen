@@ -44,12 +44,47 @@ def redact_text(text: str) -> str:
     return out
 
 
-def sanitize(obj: Any) -> Any:
-    """递归清洗任意可 JSON 序列化对象中的字符串值；不改变结构。"""
+# 系统生成的摘要/标识字段：其值可能是含连续数字的十六进制串（例如 64 位 sha256 中偶然出现
+# 11 位手机号或 16 位银行卡形态的子串），必须原样保留，否则会破坏快照/链/锚点校验。
+# 这些字段只由内部生成，不接受用户输入，跳过脱敏不会造成敏感信息落库。
+SAFE_FIELD_KEYS = frozenset(
+    {
+        "hash",
+        "prev_hash",
+        "head_hash",
+        "record_hash",
+        "prev_record_hash",
+        "data_sha256",
+        "plaintext_sha256",
+        "ciphertext_sha256",
+        "input_sha256",
+        "adapter_sha256",
+        "manifest_digest",
+        "manifest_sha256",
+        "digest",
+        "sha256",
+        "signature",
+        "public_key",
+        "key_id",
+        "signer_key_id",
+        "object_id",
+        "grant_id",
+        "anchor_id",
+        "request_id",
+        "assertion_id",
+    }
+)
+
+
+def sanitize(obj: Any, *, safe_keys: frozenset[str] = SAFE_FIELD_KEYS) -> Any:
+    """递归清洗任意可 JSON 序列化对象中的字符串值；不改变结构。
+
+    字段名在 ``safe_keys`` 中的值视为系统摘要/标识原样保留，避免十六进制摘要被误脱敏。
+    """
     if isinstance(obj, str):
         return redact_text(obj)
     if isinstance(obj, dict):
-        return {k: sanitize(v) for k, v in obj.items()}
+        return {k: (v if k in safe_keys else sanitize(v, safe_keys=safe_keys)) for k, v in obj.items()}
     if isinstance(obj, (list, tuple)):
-        return [sanitize(v) for v in obj]
+        return [sanitize(v, safe_keys=safe_keys) for v in obj]
     return obj

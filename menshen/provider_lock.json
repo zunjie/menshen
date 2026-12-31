@@ -1,6 +1,6 @@
 {
   "schema": "menshen.provider_lock/v1",
-  "generated_at": "2026-12-31T09:55:46",
+  "generated_at": "2026-12-31T10:10:22",
   "providers": {
     "stub-judge-v0.1": {
       "manifest": {

@@ -842,6 +842,26 @@ class AnchorTests(unittest.TestCase):
             ledger.close()
 
 
+class RedactionFieldTests(unittest.TestCase):
+    def test_digest_fields_not_redacted_but_user_text_is(self):
+        """摘要字段含手机号/银行卡形态子串时不得被脱敏，否则会破坏快照与链校验。"""
+        from menshen.redact import sanitize
+
+        phone = "".join(["138", "1234", "5678"])
+        digest_like = "a" * 11 + phone
+        out = sanitize({"data_sha256": digest_like, "note": phone, "nested": {"head_hash": digest_like}})
+        self.assertEqual(out["data_sha256"], digest_like)
+        self.assertEqual(out["nested"]["head_hash"], digest_like)
+        self.assertEqual(out["note"], "[REDACTED:PHONE]")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Ledger(Path(tmp) / "ledger.db")
+            ledger.append("C-1", "tester", "CASE_SNAPSHOT", {"data_sha256": digest_like, "status": "GRADED"})
+            event = ledger.events("C-1")[0]
+            self.assertEqual(event["payload"]["data_sha256"], digest_like)
+            ledger.close()
+
+
 class LedgerPermissionTests(unittest.TestCase):
     def test_authorizer_blocks_direct_writes_and_ddl(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1031,7 +1051,7 @@ class ConcurrencyAndIdempotencyTests(unittest.TestCase):
                         return
                     except GatekeeperError as exc:
                         message = str(exc)
-                        if "正在被其他操作处理" in message or "待审批" in message:
+                        if "正在被其他操作处理" in message:
                             time.sleep(0.01)
                             continue
                         # 同角色重复 / L3 规则冲突：属于预期拒绝

@@ -1,6 +1,6 @@
 {
   "schema": "menshen.aibom/v1",
-  "generated_at": "2026-12-31T09:55:46",
+  "generated_at": "2026-12-31T10:10:22",
   "python_requires": ">=3.11",
   "components": [
     {
@@ -155,7 +155,7 @@
     },
     {
       "path": "provider_lock.json",
-      "sha256": "5b4ee63c3ae930c40b15aadbb233de3d6d786230e1225cd0559f920470a51dcc",
+      "sha256": "e6854ece518d144f44ef735f928ea9132fa132a5b2d8dab3665b48f2dca32886",
       "bytes": 675,
       "lines": 19
     },
@@ -173,9 +173,9 @@
     },
     {
       "path": "redact.py",
-      "sha256": "7d6aea9b671b833af70853b4daf41493ca977c2565a0f56ea386a1abfaf0748b",
-      "bytes": 1901,
-      "lines": 55
+      "sha256": "09e53f60d4ff6dadbb682238762cf0ae6e183d8e4caf801e97c92fba859f8032",
+      "bytes": 3064,
+      "lines": 90
     },
     {
       "path": "roles/__init__.py",
@@ -284,5 +284,5 @@
       }
     }
   },
-  "signature": "d71858546d210dadb101dc856edd5da5b4b49a4bb157c55d263c3a072188dadc"
+  "signature": "37087bf319378ade0a9730c5839b73ffe3cfe1e3187cd468826a231cd268c4f9"
 }
