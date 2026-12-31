@@ -38,7 +38,7 @@ from .models import AuditCase, Evidence, Submission, submission_from_dict, submi
 MAX_OBJECT_BYTES = 32 * 1024 * 1024
 DEFAULT_GRANT_TTL_SECONDS = 300
 MAX_GRANT_TTL_SECONDS = 900
-GRANT_PURPOSES = frozenset({"appeal", "reaudit", "run", "audit"})
+GRANT_PURPOSES = frozenset({"appeal", "reaudit", "run", "audit", "forensic"})
 STORE_SCHEMA = "menshen.submission_store/v1"
 _OBJECT_MAGIC = b"MSV1"
 _NONCE_BYTES = 16
@@ -52,6 +52,10 @@ class VaultError(RuntimeError):
 
 class VaultAccessError(VaultError):
     """读取授权缺失、过期、已使用，或加密对象损坏/摘要不符。"""
+
+
+class ForensicAccessError(VaultAccessError):
+    """按角色短时解密取证通道被拒（无权限 / 缺理由 / 超期 / 过期 / 证据不在角色范围）。"""
 
 
 class EvidenceVault:
@@ -128,6 +132,7 @@ class ReadGrant:
     expires_at: str
     ttl_seconds: int
     key_id: str = ""
+    role: str = ""
 
 
 def _xor_bytes(data: bytes, stream: bytes) -> bytes:
@@ -255,10 +260,19 @@ class SubmissionStore:
                 );
                 """
             )
+            # 旧索引库迁移：补 role 列（绑定取证角色）
+            cols = {row["name"] for row in conn.execute("PRAGMA table_info(grants)").fetchall()}
+            if "role" not in cols:
+                conn.execute("ALTER TABLE grants ADD COLUMN role TEXT NOT NULL DEFAULT ''")
 
     def close(self) -> None:
         """保留接口：索引连接按操作短时打开，无长期连接需要关闭。"""
         return None
+
+    @property
+    def clock(self) -> Callable[[], float]:
+        """只读时钟（取证通道等上层模块复用同一时间源，便于离线测试）。"""
+        return self._clock
 
     # ---------- 写 ----------
 
@@ -344,12 +358,15 @@ class SubmissionStore:
         purpose: str = "appeal",
         ttl_seconds: int = DEFAULT_GRANT_TTL_SECONDS,
         object_id: str | None = None,
+        role: str = "",
     ) -> ReadGrant:
-        """签发短时一次性读取授权：绑定对象、案件、主体与用途。"""
+        """签发短时一次性读取授权：绑定对象、案件、主体、角色与用途。"""
         if purpose not in GRANT_PURPOSES:
             raise VaultAccessError(f"读取用途不在允许列表内: {purpose}")
         if not actor or not str(actor).strip():
             raise VaultAccessError("读取授权须绑定调用主体")
+        if role is not None and not isinstance(role, str):
+            raise VaultAccessError("读取授权角色必须为字符串")
         if not isinstance(ttl_seconds, int) or isinstance(ttl_seconds, bool) or not (0 < ttl_seconds <= MAX_GRANT_TTL_SECONDS):
             raise VaultAccessError(f"读取授权有效期须在 (0, {MAX_GRANT_TTL_SECONDS}] 秒内")
         with self._lock, self._db() as conn:
@@ -369,8 +386,8 @@ class SubmissionStore:
             issued_at = datetime.fromtimestamp(now_ts).isoformat(timespec="seconds")
             expires_at = datetime.fromtimestamp(now_ts + ttl_seconds).isoformat(timespec="seconds")
             conn.execute(
-                "INSERT INTO grants (grant_id, object_id, case_id, actor, purpose, issued_at, expires_at, expires_ts, used_at) VALUES (?,?,?,?,?,?,?,?,NULL)",
-                (grant_id, row["object_id"], str(case_id), str(actor).strip(), purpose, issued_at, expires_at, now_ts + ttl_seconds),
+                "INSERT INTO grants (grant_id, object_id, case_id, actor, purpose, issued_at, expires_at, expires_ts, used_at, role) VALUES (?,?,?,?,?,?,?,?,NULL,?)",
+                (grant_id, row["object_id"], str(case_id), str(actor).strip(), purpose, issued_at, expires_at, now_ts + ttl_seconds, (role or "").strip()),
             )
         return ReadGrant(
             grant_id=grant_id,
@@ -382,6 +399,7 @@ class SubmissionStore:
             expires_at=expires_at,
             ttl_seconds=ttl_seconds,
             key_id=row["key_id"],
+            role=(role or "").strip(),
         )
 
     def revoke_grant(self, grant_id: str) -> bool:
@@ -392,7 +410,7 @@ class SubmissionStore:
     def grant_status(self, grant_id: str) -> dict[str, Any] | None:
         with self._lock, self._db() as conn:
             row = conn.execute(
-                "SELECT grant_id, object_id, case_id, actor, purpose, issued_at, expires_at, expires_ts, used_at FROM grants WHERE grant_id=?",
+                "SELECT grant_id, object_id, case_id, actor, purpose, issued_at, expires_at, expires_ts, used_at, role FROM grants WHERE grant_id=?",
                 (str(grant_id),),
             ).fetchone()
         if row is None:
@@ -414,7 +432,13 @@ class SubmissionStore:
                 row = conn.execute("SELECT * FROM grants WHERE grant_id=?", (grant_id,)).fetchone()
                 if row is None:
                     raise VaultAccessError("读取授权不存在")
-                if isinstance(grant, ReadGrant) and (grant.object_id != row["object_id"] or grant.case_id != row["case_id"]):
+                if isinstance(grant, ReadGrant) and (
+                    grant.object_id != row["object_id"]
+                    or grant.case_id != row["case_id"]
+                    or grant.actor != row["actor"]
+                    or grant.purpose != row["purpose"]
+                    or (grant.role or "") != (row["role"] or "")
+                ):
                     raise VaultAccessError("读取授权与登记记录不一致")
                 if row["used_at"] is not None:
                     raise VaultAccessError("读取授权已使用（一次性授权不可重复使用）")

@@ -4,7 +4,7 @@
 确定性的低延迟检查，每条决策写入同一哈希链台账，并可升级为审计案件。
 
 输入侧规则（FW-IN-xx）
-    FW-IN-01 提示注入（复用 injection.py 的 13 组模式）       BLOCK
+    FW-IN-01 提示注入（复用 injection.py 版本化规则库，当前 24 组） BLOCK
     FW-IN-02 不可见字符/双向控制符（隐藏指令、编码混淆）      BLOCK
     FW-IN-03 超长输入（上下文洪泛）                           BLOCK
     FW-IN-04 编码规避（Base64/URL 编码解码后命中注入/违法）  BLOCK

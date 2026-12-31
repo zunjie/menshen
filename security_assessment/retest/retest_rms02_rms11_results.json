@@ -71,7 +71,7 @@
     "risk": "R-MS-11",
     "title": "直接改写 provider_lock.json 的清单字段 / 追加伪造条目",
     "expected": "锁定文件签名校验失败并拒绝",
-    "actual": "拒绝原因=['provider 锁定文件签名校验失败（疑似被篡改）', 'provider 锁定文件签名校验失败（疑似被篡改）']",
+    "actual": "拒绝原因=['provider 锁定文件签名校验失败（疑似被篡改）: 签名校验失败（签名被伪造或载荷被篡改）', 'provider 锁定文件签名校验失败（疑似被篡改）: 签名校验失败（签名被伪造或载荷被篡改）']",
     "verdict": "通过",
     "evidence": {}
   },
@@ -89,7 +89,7 @@
     "risk": "R-MS-11",
     "title": "AIBOM 当前树校验 + 篡改清单",
     "expected": "当前树 ok（签名/组件/provider 一致、无第三方依赖、provider_lock.json 在清单内）；改写组件哈希后签名失败",
-    "actual": "当前树 ok=True 组件=38 第三方=[] provider_lock入清单=True；篡改后 ok=False signature_ok=False",
+    "actual": "当前树 ok=True 组件=42 第三方=[] provider_lock入清单=True；篡改后 ok=False signature_ok=False",
     "verdict": "通过",
     "evidence": {}
   },

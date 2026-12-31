@@ -9,7 +9,25 @@ permissions:
   contents: read
 
 jobs:
+  supply-chain:
+    name: Supply chain lock & AIBOM gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 供应链门禁：强制校验 provider 锁定文件与 AIBOM 的 Ed25519 签名、组件哈希、
+      # 依赖白名单（stdlib-only）与 provider 清单一致性。任何 menshen/ 变更未重新
+      # 走 pin（需签发私钥）即失败，阻塞后续所有 job 与合并。
+      - name: Verify supply chain lock and AIBOM
+        run: python tools/supply_chain.py verify
+
   test:
+    needs: supply-chain
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -26,11 +44,11 @@ jobs:
       - name: Byte-compile
         run: python -m compileall -q menshen tests tools
 
-      - name: Unit tests
-        run: python -m unittest discover -s tests -p "test_*.py" -v
-
       - name: Supply chain lock verification
         run: python tools/supply_chain.py verify
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v
 
       - name: Run demos
         run: |

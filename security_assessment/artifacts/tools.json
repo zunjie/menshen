@@ -325,6 +325,117 @@
           "corpus"
         ]
       }
+    },
+    {
+      "name": "approval.view_expand",
+      "description": "受控展开审批视图中的模型意见：校验审批身份断言的签名、案件绑定与理由后渲染模型文本，并写入 APPROVAL_VIEW_EXPANDED 审计事件；默认视图不展示模型文本。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "case_id": {
+            "type": "string"
+          },
+          "assertion_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id",
+          "assertion_id",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "injection.scan",
+      "description": "按版本化规则库（injection_patterns.json）扫描案件样本文本，返回命中的模式编号、类别与严重度，不记录原文；命中强制人工复核，规则库格式非法时 fail-closed。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "case_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id"
+        ]
+      }
+    },
+    {
+      "name": "budget.reserve",
+      "description": "在每日 token、每日调用次数与每分钟限流阈值内原子预留一次模型调用额度并返回调用序号，调用后按实际 token 结算；支持进程内与 SQLite 共享存储，超限拒绝并转人工复核。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "estimated_tokens": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "estimated_tokens"
+        ]
+      }
+    },
+    {
+      "name": "forensic.open",
+      "description": "按角色白名单申请一次性短时解密取证租约，在租约内按范围读取送审原件明文，到期或关闭立即清空；拒绝与访问均写入审计台账且事件不含原文，报告与审批视图仍保持脱敏。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "case_id": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "ttl_seconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "case_id",
+          "actor",
+          "role",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "supply_chain.sign",
+      "description": "用 Ed25519 对 provider 锁定文件与 AIBOM 签名；私钥来自 0600 文件或经 stdin/stdout 子进程桥接的 KMS/HSM，不经过 shell，带超时与公钥自校验，任何异常 fail-closed，不回显私钥。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "artifact": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifact"
+        ]
+      }
+    },
+    {
+      "name": "supply_chain.verify",
+      "description": "仅凭可信公钥集校验 provider 锁定文件与 AIBOM 的 Ed25519 签名、组件哈希、stdlib-only 依赖白名单与 provider 清单一致性，用于 CI 强制门禁，无需签名私钥。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "trust": {
+            "type": "string"
+          }
+        },
+        "required": []
+      }
     }
   ]
 }

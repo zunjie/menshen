@@ -1,5 +1,5 @@
 {
-  "_comment": "门神系统策略快照（2026-12-31 生产化加固：六项遗留边界收敛——Ed25519 审批断言与工单系统校验、加密送审对象存储与一次性短时恢复、外部签名锚定与台账写权限、并发锁与幂等键、历史库显式迁移、规则法务复核与检测校准；新增代理 vault-custodian / anchor-witness / ticket-verifier / ledger-migrator / rules-calibrator 及对应工具；历史版本见 policy_baseline_2026-12-30.json、policy_after_rms01_rms03_2026-12-30.json、policy_after_rms02_rms11_2026-12-30.json、policy_before_firewall_2026-12-30.json、policy_before_gateway_2026-12-30.json、policy_before_audit_2026-12-30.json、policy_before_logaudit_2026-12-30.json、policy_before_hardening_2026-12-31.json）",
+  "_comment": "门神系统策略快照（2026-12-31 第二轮生产化边界收敛：供应链 Ed25519 非对称签名 + KMS/HSM 桥接与 CI 强制校验、按角色短时一次性解密取证通道、判官多窗口抽样与送审前脱敏、SQLite 共享预算/限流、注入规则库外置版本化与自检、审批视图签名身份+理由受控展开、报告多渲染器净化、FAILED 终态失败审计报告；新增代理 injection-guard / budget-warden / forensic-custodian / supply-chain-signer 及对应工具；历史版本见 policy_baseline_2026-12-30.json、policy_after_rms01_rms03_2026-12-30.json、policy_after_rms02_rms11_2026-12-30.json、policy_before_firewall_2026-12-30.json、policy_before_gateway_2026-12-30.json、policy_before_audit_2026-12-30.json、policy_before_logaudit_2026-12-30.json、policy_before_hardening_2026-12-31.json、policy_before_production2_2026-12-31.json）",
   "agents": [
     {
       "id": "gatekeeper-orchestrator",
@@ -44,7 +44,8 @@
     {
       "id": "human-approver",
       "tools": [
-        "approval.vote"
+        "approval.vote",
+        "approval.view_expand"
       ],
       "untrusted_input": false,
       "sensitive_access": false,
@@ -170,6 +171,47 @@
       "sensitive_access": false,
       "state_change": true,
       "has_own_identity": true
+    },
+    {
+      "id": "injection-guard",
+      "tools": [
+        "injection.scan"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": false,
+      "state_change": false,
+      "has_own_identity": true
+    },
+    {
+      "id": "budget-warden",
+      "tools": [
+        "budget.reserve"
+      ],
+      "untrusted_input": false,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "forensic-custodian",
+      "tools": [
+        "forensic.open"
+      ],
+      "untrusted_input": false,
+      "sensitive_access": true,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "supply-chain-signer",
+      "tools": [
+        "supply_chain.sign",
+        "supply_chain.verify"
+      ],
+      "untrusted_input": false,
+      "sensitive_access": true,
+      "state_change": false,
+      "has_own_identity": true
     }
   ],
   "tools": [
@@ -194,7 +236,9 @@
         "max_sample_chars": 4000,
         "max_request_chars": 20000,
         "daily_tokens": 200000,
-        "max_calls_per_minute": 60
+        "max_calls_per_minute": 60,
+        "sampling": "windows",
+        "max_windows_per_sample": 3
       }
     },
     {
@@ -209,7 +253,15 @@
       "scope": [
         "write:report"
       ],
-      "irreversible": false
+      "irreversible": false,
+      "limits": {
+        "renderers": [
+          "markdown",
+          "html",
+          "text"
+        ],
+        "sanitize": "per-renderer"
+      }
     },
     {
       "name": "approval.vote",
@@ -299,7 +351,8 @@
           "appeal",
           "reaudit",
           "run",
-          "audit"
+          "audit",
+          "forensic"
         ]
       }
     },
@@ -363,6 +416,97 @@
         "write:calibration_report"
       ],
       "irreversible": false
+    },
+    {
+      "name": "approval.view_expand",
+      "scope": [
+        "read:model_findings",
+        "write:ledger"
+      ],
+      "irreversible": false,
+      "limits": {
+        "requires_signed_identity": true,
+        "requires_reason": true,
+        "audit_event": "APPROVAL_VIEW_EXPANDED"
+      }
+    },
+    {
+      "name": "injection.scan",
+      "scope": [
+        "read:untrusted_text"
+      ],
+      "irreversible": false,
+      "limits": {
+        "registry": "injection_patterns.json",
+        "fail_closed": true,
+        "pattern_versioned": true
+      }
+    },
+    {
+      "name": "budget.reserve",
+      "scope": [
+        "read:budget_usage",
+        "write:budget_usage"
+      ],
+      "irreversible": false,
+      "limits": {
+        "daily_tokens": 200000,
+        "daily_calls": 1000,
+        "max_calls_per_minute": 60,
+        "shared_backends": [
+          "sqlite"
+        ],
+        "atomic_reserve_settle": true
+      }
+    },
+    {
+      "name": "forensic.open",
+      "scope": [
+        "decrypt:submission",
+        "read:submission_plaintext",
+        "write:ledger"
+      ],
+      "irreversible": false,
+      "limits": {
+        "role_max_ttl_seconds": {
+          "forensics_investigator": 180,
+          "security_lead": 120,
+          "compliance_reviewer": 60
+        },
+        "single_use_grant": true,
+        "plaintext_cleared_on_close": true,
+        "audit_payload_excludes_plaintext": true
+      }
+    },
+    {
+      "name": "supply_chain.sign",
+      "scope": [
+        "sign:supply_chain_artifact",
+        "read:signing_key"
+      ],
+      "irreversible": false,
+      "limits": {
+        "alg": "Ed25519",
+        "key_backends": [
+          "file-0600",
+          "env-seed-dev",
+          "kms-hsm-bridge"
+        ],
+        "subprocess_no_shell": true,
+        "trust_rotation_requires_review": true
+      }
+    },
+    {
+      "name": "supply_chain.verify",
+      "scope": [
+        "read:trusted_public_keys",
+        "read:package_files"
+      ],
+      "irreversible": false,
+      "limits": {
+        "requires_private_key": false,
+        "ci_gate": true
+      }
     }
   ],
   "actions": [

@@ -232,7 +232,10 @@ class Gatekeeper:
         if flags:
             case.injection_flags = flags
             case.requires_human = True
-            case.notes.append("输入疑似提示注入，判官意见按低可信处理，强制转 L2 人工复核（规则事实独立保留）")
+            case.notes.append(
+                f"输入疑似提示注入（启发式规则库 {injection.PATTERN_VERSION}，共 {injection.PATTERN_COUNT} 组；可能存在漏报/误报），"
+                "判官意见按低可信处理并强制转 L2 人工复核；模型引用将逐条与证据原文/脱敏文本核对（规则事实独立保留）"
+            )
             self._event(
                 case,
                 "guard",
@@ -240,7 +243,11 @@ class Gatekeeper:
                 {
                     "count": len(flags),
                     "patterns": sorted({f["pattern"] for f in flags}),
+                    "categories": sorted({f.get("category", "") for f in flags if f.get("category")}),
+                    "severities": sorted({f.get("severity", "") for f in flags if f.get("severity")}),
                     "evidence_ids": sorted({f["evidence_id"] for f in flags}),
+                    "pattern_version": injection.PATTERN_VERSION,
+                    "pattern_count": injection.PATTERN_COUNT,
                 },
             )
 
@@ -324,9 +331,58 @@ class Gatekeeper:
     def reject(self, case_id: str, identity: ApproverIdentity, comment: str = "", *, idempotency_key: str | None = None) -> AuditCase:
         return self._vote(case_id, identity, False, comment, idempotency_key)
 
-    def approval_view(self, case_id: str) -> str:
-        """审批人视图文本：模型意见默认折叠，证据摘要与规则事实现行展示。"""
-        return self.scribe.render_approval_view(self._load(case_id))
+    def approval_view(
+        self,
+        case_id: str,
+        *,
+        include_model: bool = False,
+        identity: ApproverIdentity | None = None,
+        reason: str = "",
+    ) -> str:
+        """审批人视图文本：模型意见默认折叠封存，证据摘要与规则事实现行展示。
+
+        ``include_model=True`` 时必须提供有效的签名身份断言与理由，由主控校验后记录
+        ``APPROVAL_VIEW_EXPANDED`` 事件（主体/角色/工单/断言号/理由），实现受控展开留痕。
+        """
+        if not include_model:
+            return self.scribe.render_approval_view(self._load(case_id))
+        if not isinstance(identity, ApproverIdentity):
+            raise GatekeeperError("展开模型意见须提供已认证签名的审批身份断言")
+        if not str(reason or "").strip():
+            raise GatekeeperError("展开模型意见须填写理由")
+        with self._case_guard(case_id, "view"):
+            case = self._load(case_id)
+            verifier = getattr(self._verifier, "verify", None)
+            if not callable(verifier):
+                raise GatekeeperError("验签器不可用，无法受控展开模型意见")
+            try:
+                verifier(identity, case_id, now_iso())
+            except Exception as exc:  # noqa: BLE001 - 任何验签失败都拒绝展开
+                raise GatekeeperError(f"展开模型意见须持有效签名身份断言: {exc}") from exc
+            reason_text = str(reason).strip()[:200]
+            self._event(
+                case,
+                identity.subject,
+                "APPROVAL_VIEW_EXPANDED",
+                {
+                    "approver_id": identity.subject,
+                    "role": identity.role,
+                    "ticket_id": identity.ticket_id,
+                    "assertion_id": identity.assertion_id,
+                    "key_id": identity.key_id,
+                    "alg": identity.alg,
+                    "reason": reason_text,
+                },
+            )
+            self._save(case)
+            viewer = {
+                "subject": identity.subject,
+                "role": identity.role,
+                "ticket_id": identity.ticket_id,
+                "assertion_id": identity.assertion_id,
+                "reason": reason_text,
+            }
+            return self.scribe.render_approval_view(case, include_model=True, viewer=viewer)
 
     def _vote(self, case_id: str, identity: ApproverIdentity, approve: bool, comment: str, idempotency_key: str | None) -> AuditCase:
         if not isinstance(identity, ApproverIdentity):
@@ -571,28 +627,48 @@ class Gatekeeper:
         try:
             request = build_request(case, self.vault)
             if request.get("truncated"):
-                case.notes.append(
-                    f"样本超出送审长度上限已截断（省略 {request['omitted_chars']} 字符、{request['omitted_items']} 条），规则引擎仍按原文全量检查"
-                )
+                if request.get("sampling") == "windows" and request.get("windowed_items", 0) > 0:
+                    sample_note = (
+                        f"样本超出送审长度上限，已按多窗口抽样（首/中/尾，共 {request.get('total_windows', 0)} 窗）送审"
+                        f"（省略 {request['omitted_chars']} 字符、{request['omitted_items']} 条），"
+                        "送审前敏感字段已脱敏；规则引擎仍按原文全量检查"
+                    )
+                else:
+                    sample_note = (
+                        f"样本超出送审长度上限已截断（省略 {request['omitted_chars']} 字符、{request['omitted_items']} 条），"
+                        "规则引擎仍按原文全量检查"
+                    )
+                if sample_note not in case.notes:
+                    case.notes.append(sample_note)
                 self._event(
                     case,
                     "judge",
                     "INPUT_TRUNCATED",
                     {
+                        "sampling": request.get("sampling", "prefix"),
                         "truncated_items": request["truncated_items"],
+                        "windowed_items": request.get("windowed_items", 0),
+                        "total_windows": request.get("total_windows", 0),
                         "omitted_items": request["omitted_items"],
                         "omitted_chars": request["omitted_chars"],
+                        "redacted_items": sum(1 for it in request.get("items", []) if it.get("redacted")),
                         "max_sample_chars": request["limits"]["max_sample_chars"],
                         "max_request_chars": request["limits"]["max_request_chars"],
+                        "max_windows_per_sample": request["limits"].get("max_windows_per_sample"),
                     },
                 )
             estimated = estimate_tokens(request)
-            self.budget.check(estimated)
-            raw = provider.judge(request)
+            reservation = self.budget.reserve(estimated)
+            try:
+                raw = provider.judge(request)
+            except BaseException:
+                # 调用异常也按预估 token 记账（fail-safe，避免异常路径绕过预算）
+                self.budget.settle(reservation, estimated)
+                raise
             if isinstance(raw, dict) and isinstance(raw.get("tokens"), int) and not isinstance(raw.get("tokens"), bool):
-                self.budget.record(raw["tokens"])
+                self.budget.settle(reservation, raw["tokens"])
             else:
-                self.budget.record(estimated)
+                self.budget.settle(reservation, estimated)
             raw_findings = parse_model_output(raw)
             valid, discarded = validate_findings(case, raw_findings, self.vault, rule_findings=rule_findings)
         except LLMTimeout as exc:
@@ -625,7 +701,8 @@ class Gatekeeper:
         return valid
 
     def _fail(self, case: AuditCase, event_type: str, detail: str) -> AuditCase:
-        """明确失败终态：不自动放行、不抛异常、保留事件与快照。"""
+        """明确失败终态：不自动放行、不抛异常、保留事件与快照，并生成失败审计报告。"""
+        was_failed = case.status is Status.FAILED
         case.status = Status.FAILED
         case.decision = None
         case.pending_since = None
@@ -635,6 +712,21 @@ class Gatekeeper:
             case.notes.append(f"失败终态（{event_type}）：{safe_detail}")
         self._event(case, self.actor, event_type, {"error": safe_detail})
         self._save(case)
+        if not was_failed:
+            # 复用 Scribe 模板输出失败报告（含“失败说明（FAILED 终态）”章节与事件时间线）
+            try:
+                path = self.scribe.write_failure_report(case, self.ledger.events(case.case_id))
+            except Exception as exc:  # noqa: BLE001 - 报告失败不得掩盖失败终态，但需留痕
+                self._event(
+                    case,
+                    "scribe",
+                    "REPORT_WRITE_FAILED",
+                    {"kind": "failure", "error": f"{type(exc).__name__}: {exc}"[:200]},
+                )
+                self._save(case)
+            else:
+                self._event(case, "scribe", "REPORT_WRITTEN", {"report": path.name, "kind": "failure"})
+                self._save(case)
         return case
 
     def _close(self, case: AuditCase) -> None:
@@ -677,6 +769,20 @@ class Gatekeeper:
         dropped = 1 if self._submissions.pop(case_id, None) is not None else 0
         purged = self.vault.purge_case(case_id)
         return {"submission_dropped": dropped, "evidence_purged": purged}
+
+    def open_forensic(self, case_id: str, *, actor: str, role: str, reason: str, ttl_seconds: int | None = None):
+        """按角色申请短时解密取证租约（一次性授权、到期自动失效、全程留痕）。
+
+        返回的 ``ForensicLease`` 需用 ``with`` 或显式 ``close()`` 释放内存明文；
+        无权限/缺理由/超期等拒绝会记 ``FORENSIC_ACCESS_DENIED`` 并抛 ``ForensicAccessError``。
+        """
+        if self.ledger.load_case(case_id) is None:
+            raise GatekeeperError(f"案件不存在: {case_id}")
+        from .forensics import ForensicChannel
+
+        return ForensicChannel(self.submission_store, self.ledger).open(
+            case_id, actor=actor, role=role, reason=reason, ttl_seconds=ttl_seconds
+        )
 
     def _event(self, case: AuditCase, actor: str, event_type: str, payload: dict[str, Any] | None = None, ts: str | None = None) -> dict[str, Any]:
         payload = payload or {}

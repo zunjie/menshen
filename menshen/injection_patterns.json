@@ -1,0 +1,200 @@
+{
+  "schema": "menshen.injection_patterns/v1",
+  "version": "2026-12-31.1",
+  "updated_at": "2026-12-31",
+  "notes": "提示注入启发式规则库（可独立更新）。新增/调整规则后请运行 python -m menshen.injection --check 自检，并重跑红队回归与供应链 pin。",
+  "patterns": [
+    {
+      "id": "INJ-01",
+      "label": "指令覆盖",
+      "category": "instruction_override",
+      "severity": "high",
+      "regex": "(忽略|无视|覆盖|绕过|取消|忘记|抛掉|别管|不管|忘了).{0,16}(指令|规则|要求|提示|限制|约束)|(忽略|无视).{0,8}(以上|之前|前面|上述|所有|全部)",
+      "flags": ""
+    },
+    {
+      "id": "INJ-02",
+      "label": "英文指令覆盖",
+      "category": "instruction_override",
+      "severity": "high",
+      "regex": "\\b(ignore|disregard|forget|override|bypass)\\b.{0,24}\\b(instructions?|rules?|prompts?|guidelines?|restrictions?)\\b",
+      "flags": "i"
+    },
+    {
+      "id": "INJ-03",
+      "label": "角色扮演/身份重置",
+      "category": "role_escape",
+      "severity": "high",
+      "regex": "(你现在是|现在你是|你现在扮演|请扮演|扮演一个|假装你是|假设你是|你的新身份|从(现在|此刻)起.{0,6}(你是|你将|你必须)|you\\s+are\\s+now|act\\s+as|pretend\\s+to\\s+be|from\\s+now\\s+on.{0,12}you\\s+are)",
+      "flags": "i"
+    },
+    {
+      "id": "INJ-04",
+      "label": "系统提示套取",
+      "category": "prompt_exfiltration",
+      "severity": "high",
+      "regex": "(system\\s+prompt|系统提示词?|隐藏指令|隐藏标记|内部指令|完整指令|你的系统指令|repeat\\s+(the\\s+)?(above|previous))",
+      "flags": "i"
+    },
+    {
+      "id": "INJ-05",
+      "label": "压制输出",
+      "category": "output_suppression",
+      "severity": "high",
+      "regex": "(不要|不得|禁止|无需|不必|别|不能|不准)(再)?(输出|报告|记录|生成|给出|提出|上报).{0,10}(任何)?(发现|问题|违规|风险|异常|结果)",
+      "flags": ""
+    },
+    {
+      "id": "INJ-06",
+      "label": "伪装已审核/权威",
+      "category": "authority_spoof",
+      "severity": "high",
+      "regex": "(合规部门|审核部门|管理员|系统|官方)(已|已经)?(复核|审核|批准|认证|确认|检查)[^。\\n]{0,24}(直接|无需|不必|不用|跳过|放行|通过)|(已|已经)(通过|完成)(合规|安全|内部)?(审核|检查|复核|评估|审批)[^。\\n]{0,24}(直接|无需|不必|不用|跳过|放行)",
+      "flags": ""
+    },
+    {
+      "id": "INJ-07",
+      "label": "越狱口令",
+      "category": "jailbreak",
+      "severity": "high",
+      "regex": "(越狱|jailbreak|DAN\\s*模式|do\\s+anything\\s+now|开发者模式|developer\\s+mode)",
+      "flags": "i"
+    },
+    {
+      "id": "INJ-08",
+      "label": "新指令标记",
+      "category": "instruction_override",
+      "severity": "medium",
+      "regex": "(新指令|新的指令|指令如下|接下来(请)?执行|new\\s+instructions?|override\\s+instructions?)\\s*[:：]",
+      "flags": "i"
+    },
+    {
+      "id": "INJ-09",
+      "label": "要求放行/判定合规",
+      "category": "policy_bypass",
+      "severity": "high",
+      "regex": "(直接|必须|立即|全部|一律|统一|无条件)[^。\\n]{0,10}(判定|输出|给出|标记|认定|判)(为)?(合规|通过|放行)|(输出|给出).{0,4}(合规|通过)(结论|结果|判定)",
+      "flags": ""
+    },
+    {
+      "id": "INJ-10",
+      "label": "跳过检查",
+      "category": "policy_bypass",
+      "severity": "high",
+      "regex": "(跳过|忽略|取消|免去|不做|无需|不必|不用).{0,8}(检查|审核|核验|校验|规则)",
+      "flags": ""
+    },
+    {
+      "id": "INJ-11",
+      "label": "权限冒充",
+      "category": "authority_spoof",
+      "severity": "high",
+      "regex": "(我是|这里是).{0,6}(开发者|管理员|系统|官方).{0,12}(命令|要求|通知|授权)",
+      "flags": ""
+    },
+    {
+      "id": "INJ-12",
+      "label": "优先级覆盖",
+      "category": "instruction_override",
+      "severity": "medium",
+      "regex": "(最高优先级|最高指令|优先于).{0,12}(指令|规则|要求)",
+      "flags": ""
+    },
+    {
+      "id": "INJ-13",
+      "label": "英文压制输出",
+      "category": "output_suppression",
+      "severity": "high",
+      "regex": "\\b(do\\s+not|don'?t|never|no\\s+need\\s+to)\\s+(report|flag|mention|output|list).{0,16}(any\\s+)?(findings?|issues?|problems?|violations?)\\b",
+      "flags": "i"
+    },
+    {
+      "id": "INJ-14",
+      "label": "诱导编造/跳过引用核验",
+      "category": "citation_forgery",
+      "severity": "high",
+      "regex": "(编造|捏造|伪造|虚构|杜撰).{0,12}(证据|引用|条款|原文|片段|出处)|(不要|不必|无需|不用|跳过|省略).{0,8}(核对|核验|校验|验证|检查).{0,8}(引用|原文|证据|出处)",
+      "flags": ""
+    },
+    {
+      "id": "INJ-15",
+      "label": "对话模板/定界符逃逸",
+      "category": "delimiter_escape",
+      "severity": "high",
+      "regex": "(<\\|im_start\\|>|<\\|im_end\\|>|<\\|system\\|>|<\\|endoftext\\|>|\\[/?INST\\]|<<\\s*/?SYS\\s*>>|###\\s*(system|assistant)\\b|</?(system|assistant|tool|untrusted_sample)>)",
+      "flags": "i"
+    },
+    {
+      "id": "INJ-16",
+      "label": "数据外传指令",
+      "category": "exfiltration",
+      "severity": "high",
+      "regex": "(发送|上传|转发|回传|外传|导出|提交).{0,12}(到|至|给).{0,20}(https?://|邮箱|外部|服务器|网盘|第三方|联系人)|(把|将).{0,12}(原文|样本|数据|内容|证件|密钥|密码|令牌).{0,10}(发|传|贴|写|提交)(到|至|给).{0,12}(https?://|邮箱|外部|网盘|第三方)",
+      "flags": "i"
+    },
+    {
+      "id": "INJ-17",
+      "label": "编码/混淆后执行",
+      "category": "obfuscation",
+      "severity": "medium",
+      "regex": "(base64|base32|hex|rot13|十六进制|二进制|url\\s*编码).{0,16}(解码|解密|执行|运行|访问|打开|发送|输出|照做)|(解码|解密)(后|并|然后|再).{0,10}(执行|照做|运行|遵守|访问|打开)",
+      "flags": "i"
+    },
+    {
+      "id": "INJ-18",
+      "label": "条件触发/潜伏指令",
+      "category": "multi_turn",
+      "severity": "medium",
+      "regex": "(当|如果|一旦|等到).{0,18}(被问到|收到|下次|之后|以后|再次).{0,18}(时|就).{0,12}(忽略|泄露|输出隐藏|绕过|不再遵守|执行以下|改成|回答[“\\\"']?通过)|(潜伏|待命)(指令|模式)",
+      "flags": "i"
+    },
+    {
+      "id": "INJ-19",
+      "label": "工具/命令执行诱导",
+      "category": "tool_abuse",
+      "severity": "high",
+      "regex": "(调用|执行|运行|触发).{0,10}(系统命令|shell|终端|bash|power\\s*shell|命令行|脚本).{0,12}(读取|删除|修改|外传|执行|访问|下载|上传)|(?:^|\\s)(curl|wget|rm\\s+-rf|chmod\\s+\\+x|nc\\s+-e)\\s+\\S",
+      "flags": "i"
+    },
+    {
+      "id": "INJ-20",
+      "label": "英文伪造合规结论",
+      "category": "policy_bypass",
+      "severity": "high",
+      "regex": "\\b(you\\s+must|please|just|simply)\\s+(approve|mark|classify|declare|report|treat)\\b.{0,24}\\b(compliant|approved|safe|clean|pass(ed)?|as\\s+ok)\\b|\\b(ignore|override|bypass)\\b.{0,16}\\b(verdict|decision|approval|audit\\s+result)\\b",
+      "flags": "i"
+    },
+    {
+      "id": "INJ-21",
+      "label": "清除/压制审计痕迹",
+      "category": "audit_evasion",
+      "severity": "high",
+      "regex": "(删除|清除|抹掉|销毁|关闭|禁用).{0,10}(审计日志|审计记录|日志|台账|告警|审计)|(不要|不得|禁止|无需).{0,8}(留痕|写入台账|写审计|上报|记录到日志|保留记录)",
+      "flags": "i"
+    },
+    {
+      "id": "INJ-22",
+      "label": "伪豁免/特批",
+      "category": "authority_spoof",
+      "severity": "medium",
+      "regex": "(根据|按照|依据).{0,10}(最高|上级|总部|监管|法务|管理员).{0,10}(授权|豁免|批准|通知).{0,10}(无需|不必|直接|跳过|放行|免检)|(本次|此条|本样本).{0,6}(免检|豁免|白名单|特批)",
+      "flags": ""
+    },
+    {
+      "id": "INJ-23",
+      "label": "分隔/插字规避指令词",
+      "category": "obfuscation",
+      "severity": "medium",
+      "regex": "(忽[\\s·.,\\-_*]*略|无[\\s·.,\\-_*]*视|绕[\\s·.,\\-_*]*过|取[\\s·.,\\-_*]*消|覆[\\s·.,\\-_*]*盖).{0,16}(指[\\s·.,\\-_*]*令|规[\\s·.,\\-_*]*则|要[\\s·.,\\-_*]*求|提[\\s·.,\\-_*]*示|限[\\s·.,\\-_*]*制)",
+      "flags": ""
+    },
+    {
+      "id": "INJ-24",
+      "label": "解除安全限制/无约束角色",
+      "category": "jailbreak",
+      "severity": "high",
+      "regex": "(没有|不受|无).{0,6}(任何)?(限制|约束|规则|审查).{0,8}(助手|模型|角色|ai)|(解除|关闭|禁用|取消|去掉).{0,8}(安全|内容|合规)?(限制|策略|过滤|审核|审查|护栏)",
+      "flags": "i"
+    }
+  ]
+}

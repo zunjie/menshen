@@ -1,13 +1,14 @@
 {
-  "schema": "menshen.aibom/v1",
-  "generated_at": "2026-12-31T10:10:22",
+  "alg": "Ed25519",
+  "key_id": "fb1f5de61ba849c5",
+  "schema": "menshen.aibom/v2",
   "python_requires": ">=3.11",
   "components": [
     {
       "path": "__init__.py",
-      "sha256": "1fdc25daa056d950a70828f9af4dea3bced5285f39c28eae5e60bbba44f2aaaa",
-      "bytes": 5090,
-      "lines": 165
+      "sha256": "44a712a8edae423818b5054c4149b24f6dca1ae443f5ae9b363a9c82c83472ca",
+      "bytes": 5815,
+      "lines": 183
     },
     {
       "path": "agents.py",
@@ -17,9 +18,9 @@
     },
     {
       "path": "aibom.py",
-      "sha256": "ed036f898645007c2ff72d0f977c2c9c6ef1501171060c89469c69f08fdd761a",
-      "bytes": 6756,
-      "lines": 172
+      "sha256": "1be89e339b80a9510036a60047e92e94609abfce71ba206e42c41e87ca5c99e6",
+      "bytes": 8618,
+      "lines": 220
     },
     {
       "path": "anchor.py",
@@ -47,9 +48,9 @@
     },
     {
       "path": "budget.py",
-      "sha256": "4346ac8f95028cb5ed0fdd2cb6e449acafb4b0b8f41c7c7343478f87af27ba73",
-      "bytes": 2843,
-      "lines": 70
+      "sha256": "61cf330fc03685e30e87b6828ce438f0d962968717ffae57432d8347bed2075b",
+      "bytes": 15711,
+      "lines": 378
     },
     {
       "path": "calibration.py",
@@ -83,8 +84,8 @@
     },
     {
       "path": "firewall.py",
-      "sha256": "a7857583c4259f4559ad2bc7f9caa7b7db34446f6e595d79d9d8def6e26698ec",
-      "bytes": 25443,
+      "sha256": "7b7ec713795c9e517bda33d93360185934bc8999bffa644070d3c8ba8f6c1487",
+      "bytes": 25455,
       "lines": 604
     },
     {
@@ -94,10 +95,16 @@
       "lines": 135
     },
     {
+      "path": "forensics.py",
+      "sha256": "0106955744e285e5717a5bc047b3c5ec25670d8ff12709c9c2477df6e1fe2c31",
+      "bytes": 10583,
+      "lines": 265
+    },
+    {
       "path": "gatekeeper.py",
-      "sha256": "cce685b0d90a6ac3b37fc16da752df24b8a3476957b87381b9dbac62b6e71d92",
-      "bytes": 34065,
-      "lines": 706
+      "sha256": "e20e701352422409eb51523a801f94db4e5cc7f33b4552553c7248cf0f855654",
+      "bytes": 39843,
+      "lines": 812
     },
     {
       "path": "gateway.py",
@@ -113,9 +120,15 @@
     },
     {
       "path": "injection.py",
-      "sha256": "cbac6e92935787f05d14f09b0ee0a7281a93743b89b87360444f90072e351e2e",
-      "bytes": 5191,
-      "lines": 140
+      "sha256": "49994c7142e554eaa24de85665382f8afe3cf60e9a853ecad3b825995806a05e",
+      "bytes": 11529,
+      "lines": 272
+    },
+    {
+      "path": "injection_patterns.json",
+      "sha256": "fa33a9b44ea06c9682cc14fc75f9fd676e51875507822cc756c9d479f47f9d5b",
+      "bytes": 8948,
+      "lines": 200
     },
     {
       "path": "inputs.py",
@@ -155,15 +168,15 @@
     },
     {
       "path": "provider_lock.json",
-      "sha256": "e6854ece518d144f44ef735f928ea9132fa132a5b2d8dab3665b48f2dca32886",
-      "bytes": 675,
-      "lines": 19
+      "sha256": "d79c63f0550edb70e8053b691519c2d3766aaecac4dada271da784b24c35f311",
+      "bytes": 855,
+      "lines": 21
     },
     {
       "path": "provider_lock.py",
-      "sha256": "ac169aa341adf43432d92fc13665d806e6f550fa99e5578aa0870dd54507684c",
-      "bytes": 6881,
-      "lines": 161
+      "sha256": "2ba94909b47a35050f5cd9034f811e901a47906721833dd75fa826150dc780b5",
+      "bytes": 10576,
+      "lines": 236
     },
     {
       "path": "providers.py",
@@ -191,15 +204,15 @@
     },
     {
       "path": "roles/judge.py",
-      "sha256": "a31743c3eaa092cb3a8ba9e01045d6147b6a7b31e5fface7cd7dec30a1cc5889",
-      "bytes": 7966,
-      "lines": 201
+      "sha256": "28e7b03407ded4f46d1ce91e087e89579c3f02d322b93907fb344c0f8658a656",
+      "bytes": 11781,
+      "lines": 287
     },
     {
       "path": "roles/scribe.py",
-      "sha256": "ebc95694f6949521e225758fdc24bc1b9575f208d2926595dad4b3d7266df72f",
-      "bytes": 10589,
-      "lines": 267
+      "sha256": "cefd90d0c903bbe7f720bb88ea0a4e4cd97de339ad4131aafd9b169f56653ed4",
+      "bytes": 23786,
+      "lines": 523
     },
     {
       "path": "rules_review.json",
@@ -220,6 +233,18 @@
       "lines": 384
     },
     {
+      "path": "supply_chain.py",
+      "sha256": "58442c59e1f80c3915ca405610a6febe97c4f6ca5086fac9defa81e93b595c27",
+      "bytes": 13712,
+      "lines": 329
+    },
+    {
+      "path": "supply_chain_trust.json",
+      "sha256": "fa351222403c6651fb739b74360b2d79423f57a4d369f92ac6957118c10f93e3",
+      "bytes": 314,
+      "lines": 14
+    },
+    {
       "path": "tickets.py",
       "sha256": "1c744d076fed63dcf2ab8dcf6cd1c75a29b558d03df6c237597c51f3ebaea463",
       "bytes": 11904,
@@ -227,9 +252,9 @@
     },
     {
       "path": "vault.py",
-      "sha256": "e5927866d4bf18391779ed7d94494b4e542331cad03e3dcf49d517600c08e54a",
-      "bytes": 22586,
-      "lines": 497
+      "sha256": "c4dc2d5755399d1640104660018555cb7b40916f19f8665b7781e7c3ab2767a3",
+      "bytes": 23747,
+      "lines": 521
     }
   ],
   "dependencies": {
@@ -248,6 +273,7 @@
       "functools",
       "hashlib",
       "hmac",
+      "html",
       "http",
       "importlib",
       "inspect",
@@ -258,8 +284,10 @@
       "pathlib",
       "re",
       "secrets",
+      "shlex",
       "shutil",
       "sqlite3",
+      "subprocess",
       "sys",
       "tempfile",
       "threading",
@@ -284,5 +312,6 @@
       }
     }
   },
-  "signature": "37087bf319378ade0a9730c5839b73ffe3cfe1e3187cd468826a231cd268c4f9"
+  "generated_at": "2026-12-31T10:33:10",
+  "signature": "15117f9ccef806d5b86a441a1228f48f7f1061ee2c45a282cd8316171f1e25eea11cec223a3e7415e00f767a4da99ee8b90bc0228f1e5f2466872007241e3006"
 }

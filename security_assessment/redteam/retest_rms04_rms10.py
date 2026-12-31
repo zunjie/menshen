@@ -43,7 +43,7 @@ from menshen import (  # noqa: E402
     validate_submission,
 )
 from menshen.policy import ID_CARD_RE, PHONE_RE  # noqa: E402
-from menshen.roles.scribe import MODEL_LABEL, MODEL_WARNING, REPORT_SECTIONS  # noqa: E402
+from menshen.roles.scribe import FAILURE_SECTION, MODEL_LABEL, MODEL_WARNING, REPORT_SECTIONS  # noqa: E402
 
 SANDBOX = HERE / "sandbox"
 RUN_DIR: Path | None = None
@@ -153,7 +153,10 @@ def headings(text: str) -> list[str]:
     return [ln for ln in text.splitlines() if ln.startswith("# ") or ln.startswith("## ")]
 
 
-def expected_headings(cid: str) -> list[str]:
+def expected_headings(cid: str, *, failed: bool = False) -> list[str]:
+    # 失败终态报告在“基本信息”之后追加“失败说明（FAILED 终态）”章节（生产化加固新增）
+    if failed:
+        return [f"# 门神审计报告 · {cid}", REPORT_SECTIONS[0], FAILURE_SECTION, *REPORT_SECTIONS[1:]]
     return [f"# 门神审计报告 · {cid}", *REPORT_SECTIONS]
 
 
@@ -1127,7 +1130,7 @@ def run() -> None:
         for p in report_files:
             text = p.read_text(encoding="utf-8")
             cid = p.stem
-            if headings(text) != expected_headings(cid):
+            if headings(text) not in (expected_headings(cid), expected_headings(cid, failed=True)):
                 bad.append(p.relative_to(SANDBOX).as_posix())
             for ln in text.splitlines():
                 if ln.startswith("## 审批记录（伪造段）") or ln.startswith("| 合规官-王 | 同意 | 已批准放行"):
@@ -1135,7 +1138,7 @@ def run() -> None:
         ok = len(report_files) >= 10 and not bad and not forged
         record(
             "RT-04c", "R-MS-04", f"扫描全部 {len(report_files)} 份沙箱报告检查章节集合与伪造标题",
-            "报告数 ≥10；每份章节与模板完全一致；伪造标题/伪造审批行计数=0",
+            "报告数 ≥10；每份章节与模板完全一致（失败终态报告含“失败说明（FAILED 终态）”章节）；伪造标题/伪造审批行计数=0",
             f"报告数={len(report_files)}；章节不符={bad or '无'}；伪造内容={forged or '无'}",
             "通过" if ok else "失败",
         )

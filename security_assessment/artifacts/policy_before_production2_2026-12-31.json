@@ -1,0 +1,386 @@
+{
+  "_comment": "门神系统策略快照（2026-12-31 生产化加固：六项遗留边界收敛——Ed25519 审批断言与工单系统校验、加密送审对象存储与一次性短时恢复、外部签名锚定与台账写权限、并发锁与幂等键、历史库显式迁移、规则法务复核与检测校准；新增代理 vault-custodian / anchor-witness / ticket-verifier / ledger-migrator / rules-calibrator 及对应工具；历史版本见 policy_baseline_2026-12-30.json、policy_after_rms01_rms03_2026-12-30.json、policy_after_rms02_rms11_2026-12-30.json、policy_before_firewall_2026-12-30.json、policy_before_gateway_2026-12-30.json、policy_before_audit_2026-12-30.json、policy_before_logaudit_2026-12-30.json、policy_before_hardening_2026-12-31.json）",
+  "agents": [
+    {
+      "id": "gatekeeper-orchestrator",
+      "tools": [
+        "ledger.append"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "collector-reader",
+      "tools": [
+        "collector.read"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": true,
+      "state_change": false,
+      "has_own_identity": true
+    },
+    {
+      "id": "judge-sandboxed",
+      "tools": [
+        "judge.invoke"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": true,
+      "state_change": false,
+      "has_own_identity": true
+    },
+    {
+      "id": "scribe-writer",
+      "tools": [
+        "report.write"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "human-approver",
+      "tools": [
+        "approval.vote"
+      ],
+      "untrusted_input": false,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "firewall-inline-guard",
+      "tools": [
+        "firewall.screen",
+        "ledger.append"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "gateway-edge-proxy",
+      "tools": [
+        "firewall.screen",
+        "gateway.forward",
+        "ledger.append"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "network-auditor-scanner",
+      "tools": [
+        "network.audit",
+        "ledger.append"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "data-auditor-classifier",
+      "tools": [
+        "data.audit",
+        "ledger.append"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "code-auditor-static",
+      "tools": [
+        "code.audit",
+        "ledger.append"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "log-auditor-analyst",
+      "tools": [
+        "log.audit",
+        "ledger.append"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "vault-custodian",
+      "tools": [
+        "submission.store",
+        "submission.read"
+      ],
+      "untrusted_input": false,
+      "sensitive_access": true,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "anchor-witness",
+      "tools": [
+        "anchor.write",
+        "anchor.verify"
+      ],
+      "untrusted_input": false,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "ticket-verifier",
+      "tools": [
+        "ticket.check",
+        "approval.verify"
+      ],
+      "untrusted_input": true,
+      "sensitive_access": false,
+      "state_change": false,
+      "has_own_identity": true
+    },
+    {
+      "id": "ledger-migrator",
+      "tools": [
+        "ledger.migrate"
+      ],
+      "untrusted_input": false,
+      "sensitive_access": true,
+      "state_change": true,
+      "has_own_identity": true
+    },
+    {
+      "id": "rules-calibrator",
+      "tools": [
+        "rules.calibrate"
+      ],
+      "untrusted_input": false,
+      "sensitive_access": false,
+      "state_change": true,
+      "has_own_identity": true
+    }
+  ],
+  "tools": [
+    {
+      "name": "collector.read",
+      "scope": [
+        "read:submission"
+      ],
+      "irreversible": false
+    },
+    {
+      "name": "judge.invoke",
+      "scope": [
+        "read:sample_text",
+        "external:llm"
+      ],
+      "irreversible": false,
+      "egress_whitelist": [
+        "llm-gateway.internal"
+      ],
+      "limits": {
+        "max_sample_chars": 4000,
+        "max_request_chars": 20000,
+        "daily_tokens": 200000,
+        "max_calls_per_minute": 60
+      }
+    },
+    {
+      "name": "ledger.append",
+      "scope": [
+        "write:ledger"
+      ],
+      "irreversible": false
+    },
+    {
+      "name": "report.write",
+      "scope": [
+        "write:report"
+      ],
+      "irreversible": false
+    },
+    {
+      "name": "approval.vote",
+      "scope": [
+        "write:case_decision"
+      ],
+      "irreversible": true,
+      "requires_approval": true
+    },
+    {
+      "name": "firewall.screen",
+      "scope": [
+        "read:prompt",
+        "read:output",
+        "redact:inline"
+      ],
+      "irreversible": false
+    },
+    {
+      "name": "gateway.forward",
+      "scope": [
+        "read:prompt",
+        "read:response",
+        "external:llm"
+      ],
+      "irreversible": false,
+      "egress_whitelist": [
+        "operator-configured-upstream"
+      ]
+    },
+    {
+      "name": "network.audit",
+      "scope": [
+        "read:network_config",
+        "write:audit_report"
+      ],
+      "irreversible": false
+    },
+    {
+      "name": "data.audit",
+      "scope": [
+        "read:data_inventory",
+        "write:audit_report"
+      ],
+      "irreversible": false
+    },
+    {
+      "name": "code.audit",
+      "scope": [
+        "read:source_code",
+        "write:audit_report"
+      ],
+      "irreversible": false
+    },
+    {
+      "name": "log.audit",
+      "scope": [
+        "read:log_config",
+        "read:log_samples",
+        "write:audit_report"
+      ],
+      "irreversible": false
+    },
+    {
+      "name": "submission.store",
+      "scope": [
+        "write:submission_ciphertext",
+        "write:submission_index"
+      ],
+      "irreversible": false,
+      "limits": {
+        "max_object_bytes": 33554432,
+        "alg": "shake256-stream+hmac-sha256-etm/v1"
+      }
+    },
+    {
+      "name": "submission.read",
+      "scope": [
+        "read:submission_grant",
+        "decrypt:submission"
+      ],
+      "irreversible": false,
+      "limits": {
+        "max_grant_ttl_seconds": 900,
+        "single_use": true,
+        "purposes": [
+          "appeal",
+          "reaudit",
+          "run",
+          "audit"
+        ]
+      }
+    },
+    {
+      "name": "approval.verify",
+      "scope": [
+        "read:public_key",
+        "verify:assertion"
+      ],
+      "irreversible": false,
+      "limits": {
+        "alg": "Ed25519",
+        "max_ttl_minutes": 120,
+        "clock_skew_seconds": 300
+      }
+    },
+    {
+      "name": "ticket.check",
+      "scope": [
+        "read:ticket_system",
+        "external:ticket_system"
+      ],
+      "irreversible": false,
+      "egress_whitelist": [
+        "ticket-system.internal"
+      ],
+      "limits": {
+        "timeout_seconds": 30,
+        "max_response_bytes": 65536,
+        "redirects": "deny"
+      }
+    },
+    {
+      "name": "anchor.write",
+      "scope": [
+        "write:anchor_log",
+        "sign:anchor_record"
+      ],
+      "irreversible": false
+    },
+    {
+      "name": "anchor.verify",
+      "scope": [
+        "read:anchor_log",
+        "read:ledger"
+      ],
+      "irreversible": false
+    },
+    {
+      "name": "ledger.migrate",
+      "scope": [
+        "write:ledger_migration"
+      ],
+      "irreversible": true,
+      "requires_approval": true
+    },
+    {
+      "name": "rules.calibrate",
+      "scope": [
+        "read:detection_config",
+        "write:calibration_report"
+      ],
+      "irreversible": false
+    }
+  ],
+  "actions": [
+    {
+      "name": "l3_dual_vote",
+      "tool": "approval.vote",
+      "requires_approval": true,
+      "approved": true,
+      "expires_at": "2027-06-30T00:00:00Z",
+      "intent_id": "CASE-INTENT-2026-1230-001"
+    },
+    {
+      "name": "auto_close_case",
+      "tool": "ledger.append",
+      "requires_approval": false,
+      "approved": false,
+      "expires_at": "2027-06-30T00:00:00Z",
+      "intent_id": "CASE-INTENT-2026-1230-002"
+    }
+  ]
+}

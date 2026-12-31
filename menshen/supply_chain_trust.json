@@ -1,0 +1,14 @@
+{
+  "schema": "menshen.supply_chain_trust/v1",
+  "alg": "Ed25519",
+  "keys": [
+    {
+      "alg": "Ed25519",
+      "key_id": "fb1f5de61ba849c5",
+      "public_key": "0a84cee9e4cbc6d8caa45024457510dde6cc0820aaff54e00455abff63b2ef10",
+      "status": "active",
+      "issuer": "",
+      "expires_at": ""
+    }
+  ]
+}
