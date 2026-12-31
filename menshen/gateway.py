@@ -1,10 +1,12 @@
-"""门神在线网关：把 17 条防火墙规则落到可运行的 HTTP 服务上。
+"""门神在线网关：把 17 条核心防火墙规则（及扩展语义规则）落到可运行的 HTTP 服务上。
 
 定位
 ----
 零外部依赖的 OpenAI 兼容对话网关（`POST /v1/chat/completions`），位于调用方与
 上游模型之间，按 `Firewall` 的规则做输入侧、输出侧双向拦截，并把每次决策写入
 同一哈希链台账（`FW_*` 事件；上游故障记 `GW_UPSTREAM_ERROR`）。
+支持注入 `SqliteFirewallStore` 共享限流/统计，并默认把防火墙 canary 注入上游
+系统提示（`inject_canary=False` 可关闭）。
 
 请求处理链路
 ------------
@@ -32,10 +34,12 @@
 
 已知边界
 --------
-无 TLS（部署在反向代理/服务网格后）；不支持流式与多模态；限流与统计为进程内；
-只有单进程单连接（写台账经网关锁串行化）；上游为 HTTP 同步调用；不实现
-工具调用/函数调用；不做自动升级审计案件（可在外层拿到拦截结果后调用
-`Firewall.escalate`）；管理令牌只支持单一共享令牌。
+无 TLS（部署在反向代理/服务网格后）；HTTP 层不支持流式与多模态（底层 Firewall 已提供
+`open_stream`/`screen_multimodal`，网关暂未暴露）；默认限流与统计在进程内，可经
+`firewall_store`/`--firewall-store` 接入 SQLite 共享存储；只有单进程单连接（写台账经
+网关锁串行化）；上游为 HTTP 同步调用；不实现工具调用/函数调用；网关不自动升级
+审计案件（可在外层用决策头后调用 `Firewall.escalate`，或直接在 `Firewall` 上配置
+`auto_escalate_actions` 与 `gatekeeper`）；管理令牌只支持单一共享令牌。
 """
 from __future__ import annotations
 
@@ -149,6 +153,8 @@ class GatewayConfig:
     admin_token: str = ""
     firewall_policy: FirewallPolicy = field(default_factory=FirewallPolicy)
     access_log: bool = False
+    firewall_store: Any = None
+    inject_canary: bool = True
 
     def __post_init__(self) -> None:
         if not isinstance(self.api_keys, Mapping) or not self.api_keys:
@@ -210,6 +216,12 @@ class GatewayConfig:
             raise ValueError("firewall_policy 必须为 FirewallPolicy")
         if not isinstance(self.access_log, bool):
             raise ValueError("access_log 必须为布尔值")
+        if not isinstance(self.inject_canary, bool):
+            raise ValueError("inject_canary 必须为布尔值")
+        if self.firewall_store is not None:
+            for attr in ("rate_check", "record", "snapshot"):
+                if not callable(getattr(self.firewall_store, attr, None)):
+                    raise ValueError("firewall_store 需提供 rate_check/record/snapshot 接口")
 
 
 # ---------------------------------------------------------------------------
@@ -346,7 +358,7 @@ class Gateway:
             config.firewall_policy,
             allowed_callers=frozenset(config.api_keys.values()),
         )
-        self.fw = Firewall(ledger, policy, clock=clock)
+        self.fw = Firewall(ledger, policy, clock=clock, store=config.firewall_store)
         if backend is not None:
             self.backend = backend
         elif config.upstream_url:
@@ -581,8 +593,13 @@ class Gateway:
 
         # 3. 输入侧防火墙（FW-IN-01~07 / FW-RL-01 / FW-SYS-01/02）
         combined = "\n".join(self._format_message_for_screen(message) for message in messages)
+        history = [
+            message["content"]
+            for message in messages[:-1]
+            if message.get("role") in ("user", "assistant") and isinstance(message.get("content"), str)
+        ]
         with self._lock:
-            decision_in = self.fw.screen_input(caller, combined)
+            decision_in = self.fw.screen_input(caller, combined, history=history)
         if not decision_in.allowed:
             return self._blocked_response(
                 decision_in,
@@ -592,6 +609,7 @@ class Gateway:
         forward_messages = messages
         if decision_in.action is FirewallAction.REDACT:
             forward_messages = [self._redact_message(message) for message in messages]
+        forward_messages = self._inject_canary(forward_messages)
         upstream_payload: dict[str, Any] = {
             "model": model,
             "messages": forward_messages,
@@ -671,6 +689,23 @@ class Gateway:
         return self._json_response(200, response_payload, response_headers)
 
     # ---------- 鉴权与请求解析 ----------
+
+    def _inject_canary(self, messages: list[dict[str, str]]) -> list[dict[str, str]]:
+        """把防火墙 canary 注入上游系统提示（复用已有 system/developer 消息，缺失则新建）。"""
+        if not self.config.inject_canary:
+            return messages
+        token = self.fw.canary_token
+        if not token:
+            return messages
+        for index, message in enumerate(messages):
+            if message.get("role") in ("system", "developer"):
+                content = message.get("content", "")
+                if token in content:
+                    return messages
+                injected = list(messages)
+                injected[index] = {**message, "content": self.fw.prepare_system_prompt(content)}
+                return injected
+        return [{"role": "system", "content": self.fw.prepare_system_prompt("")}, *messages]
 
     @staticmethod
     def _api_key_from_headers(headers: Any) -> str:
@@ -1036,7 +1071,7 @@ def _parse_caller_entries(entries: list[str]) -> dict[str, str]:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m menshen.gateway",
-        description="门神在线防火墙网关（OpenAI 兼容 /v1/chat/completions，落地 17 条规则）",
+        description="门神在线防火墙网关（OpenAI 兼容 /v1/chat/completions，落地 17 条核心规则与扩展语义规则）",
     )
     parser.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
     parser.add_argument("--port", type=int, default=8787, help="监听端口（默认 8787）")
@@ -1058,6 +1093,9 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--rate-window", type=int, default=DEFAULT_RATE_WINDOW_SECONDS, help="FW-RL-01 限流窗口秒数")
     parser.add_argument("--max-request-bytes", type=int, default=DEFAULT_MAX_REQUEST_BYTES, help="HTTP 请求体大小上限（字节）")
     parser.add_argument("--access-log", action="store_true", help="输出访问日志到 stderr（不含请求体与密钥）")
+    parser.add_argument("--firewall-store", default="", help="防火墙共享限流/统计 SQLite 路径（省略则使用进程内存储）")
+    parser.add_argument("--firewall-namespace", default="default", help="防火墙共享存储命名空间")
+    parser.add_argument("--no-inject-canary", action="store_true", help="不自动把 canary 注入上游系统提示")
     return parser
 
 
@@ -1079,6 +1117,11 @@ def main(argv: list[str] | None = None) -> int:
             max_requests_per_minute=args.max_rpm,
             rate_window_seconds=args.rate_window,
         )
+        firewall_store = None
+        if args.firewall_store:
+            from .firewall_store import SqliteFirewallStore
+
+            firewall_store = SqliteFirewallStore(args.firewall_store, namespace=args.firewall_namespace)
         config = GatewayConfig(
             api_keys=api_keys,
             host=args.host,
@@ -1091,6 +1134,8 @@ def main(argv: list[str] | None = None) -> int:
             admin_token=os.environ.get("MENSHEN_GATEWAY_ADMIN_TOKEN", ""),
             firewall_policy=policy,
             access_log=args.access_log,
+            firewall_store=firewall_store,
+            inject_canary=not args.no_inject_canary,
         )
         ledger = Ledger(args.ledger)
         gateway = Gateway(config, ledger)
@@ -1121,6 +1166,8 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         gateway.stop()
         ledger.close()
+        if config.firewall_store is not None:
+            config.firewall_store.close()
     return 0
 
 

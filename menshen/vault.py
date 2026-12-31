@@ -38,7 +38,7 @@ from .models import AuditCase, Evidence, Submission, submission_from_dict, submi
 MAX_OBJECT_BYTES = 32 * 1024 * 1024
 DEFAULT_GRANT_TTL_SECONDS = 300
 MAX_GRANT_TTL_SECONDS = 900
-GRANT_PURPOSES = frozenset({"appeal", "reaudit", "run", "audit", "forensic"})
+GRANT_PURPOSES = frozenset({"appeal", "reaudit", "run", "audit", "forensic", "quarantine"})
 STORE_SCHEMA = "menshen.submission_store/v1"
 _OBJECT_MAGIC = b"MSV1"
 _NONCE_BYTES = 16

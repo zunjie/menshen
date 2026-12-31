@@ -3,22 +3,22 @@
 零外部依赖，Python 3.11+ 标准库即可运行。面向 AI 系统与工程环境的安全合规工具集：
 
 - **合规审计**：三道门审批、三级闸口（L1/L2/L3）、证据隔离区、哈希链台账、Ed25519 审批身份断言与工单校验、加密送审对象存储、外部锚定存证、并发锁与幂等键、Rule of Two 角色边界、规则复核与检测校准、Ed25519 供应链锁定与 AIBOM（KMS/HSM 桥接 + 独立 CI/流水线门禁、报告与校验证明）、按角色短时解密取证通道、多窗口抽样送审、SQLite 共享预算/限流、版本化注入规则库、受控展开审批视图、多渲染器净化与 FAILED 终态失败报告；
-- **在线防护**：17 条实时规则的双向防火墙、OpenAI 兼容 HTTP 网关（鉴权、限流、fail-closed、管理端点）；
+- **在线防护**：17 条核心规则 + 5 条扩展规则（语义分类器/不可解析载荷/多模态）的双向防火墙、可插拔分类器、流式与多模态检查、共享限流统计、canary 自动注入、加密原文隔离升级、OpenAI 兼容 HTTP 网关（鉴权、限流、fail-closed、管理端点）；
 - **技术审计**：网络 `NET-01~14`、数据 `DATA-01~14`、代码 `CODE-01~14`、日志 `LOG-01~14` 共 56 条确定性规则，统一 6 节报告与哈希链台账留痕。
 
 ## 跑通 demo
 
 ```bash
 python -m menshen.demo           # 离线三道门审批演示
-python -m menshen.firewall_demo  # 在线双向防火墙演示
+python -m menshen.firewall_demo  # 在线双向防火墙演示（16 个场景，含流式/多模态/共享存储）
 python -m menshen.gateway_demo   # 真实 HTTP 网关演示（17 条规则端到端）
 python -m menshen.audit_demo     # 网络 / 数据 / 代码 / 日志四类技术审计演示
 python -m unittest discover -s tests -p "test_*.py"   # 合规/防火墙/网关/四类审计/生产化加固单元测试
 ```
 
 `menshen.demo` 产出：`out/menshen.db`（哈希链事件台账 + 案件快照）、`out/reports/*.md`（每案一份审计报告）、`out/approvals/*.approval.md`（待审批案件的审批视图）、`out/vault/`（加密送审对象存储与索引）与 `out/anchors/anchors.jsonl`（外部签名锚定记录）；场景 7 模拟进程重启，用新 `Ledger`/`Gatekeeper` 申诉并凭一次性授权从加密存储恢复送审原件。demo 每次重跑会清空 `out/` 下对应产物后重建。
-`menshen.firewall_demo` 产出：`out/firewall/firewall.db`（同一格式哈希链台账，含 `FW_*` 决策事件与 `FW_ESCALATED` 升级事件）、`out/firewall/approvals/*.approval.md`（升级案件的审批视图），每次重跑重建 `out/firewall/`。
-`menshen.gateway_demo` 在 `127.0.0.1` 随机端口启动真实网关（离线演示模型），用 18 个场景触发全部 17 条规则，产出 `out/gateway/gateway.db`（含 `FW_*` 决策事件），每次重跑重建 `out/gateway/`。
+`menshen.firewall_demo` 产出：`out/firewall/firewall.db`（同一格式哈希链台账，含 `FW_*` 决策事件与 `FW_ESCALATED` 升级事件）、`out/firewall/quarantine/`（加密原文隔离区与本地主密钥）、`out/firewall/approvals/*.approval.md`（升级案件的审批视图），每次重跑重建 `out/firewall/`。
+`menshen.gateway_demo` 在 `127.0.0.1` 随机端口启动真实网关（离线演示模型），用 18 个场景触发全部 17 条核心规则，产出 `out/gateway/gateway.db`（含 `FW_*` 决策事件），每次重跑重建 `out/gateway/`。
 `menshen.audit_demo` 产出：`out/audit/audit.db`（同一格式哈希链台账，含 `NET_/DATA_/CODE_/LOG_AUDIT_FINDING` 与 `*_AUDIT_COMPLETED` 事件）与 `out/audit/reports/*.md|*.json`（每次审计 6 节报告），演示网络安全包（含 Nmap XML 导入）、数据合规包（干净 PASS / 风险 FAIL）、代码 fixture 审计、日志合规包（干净 PASS / 风险 FAIL）共 5 段场景，并在末尾执行 `verify_all()` 校验整链与快照。
 
 ## 目录
@@ -48,10 +48,12 @@ python -m unittest discover -s tests -p "test_*.py"   # 合规/防火墙/网关/
 | `anchor.py` | 外部锚定 | `AnchorStore` 将链头（ledger_id/seq/head_hash/event_count）追加到 `anchors.jsonl`，记录哈希链 + Ed25519 签名并 fsync；`verify(ledger)` 可发现整链重算、截断、换库与日志篡改；`export_backup` 导出只读（0444）事件+快照备份；CLI `tools/anchor_ledger.py` |
 | `rules_review.py` + `rules_review.json` | 规则复核 | 21 条规则 / 18 条条款的法务复核台账（`pending_legal_review`/`in_review`/`approved`/`rejected`），`approved` 须填复核人/日期/生效日；`production_readiness()` / `Gatekeeper(require_production_ready=True)` 未通过拒绝启动；规则备注与 `CASE_GRADED` 事件标注待复核数量 |
 | `calibration.py` + `detection_config.json` | 检测校准 | `DetectionConfig` 集中关键词表、阈值与 PII 正则（`policy.py` 启动时加载）；`build_config` 严格校验；`evaluate` 按类别统计 TP/FP/FN/TN、precision/recall/FPR；`calibrate` 对照目标阈值给出收紧/放宽建议；支持 JSONL 标注语料与 `tools/calibrate_rules.py` |
-| `firewall.py` | 在线防火墙 | 推理请求/响应双向实时拦截：输入 7 条 + 输出 6 条 + 引擎 4 条规则；决策 `ALLOW/FLAG/REDACT/BLOCK`（优先级 BLOCK>REDACT>FLAG>ALLOW）；fail-closed（内部异常、留痕失败均拦截）；决策写同一哈希链台账（事件 `FW_<PHASE>_<ACTION>`，不落原文）；`escalate()` 可升级为推理外发审计案件 |
-| `firewall_demo.py` | 防火墙演示 | 10 个场景：放行、注入拦截、输入脱敏、Base64/URL 编码规避、不可见字符、输出脱敏、canary 泄露、内部资料标记、限流、升级审计案件 |
-| `gateway.py` | 在线网关 | OpenAI 兼容 HTTP 服务（`POST /v1/chat/completions`）：API Key 鉴权、请求 schema 校验、输入/输出双向防火墙、上游转发（离线回显或 `HttpUpstreamBackend`）、fail-closed；`/healthz`、`/admin/stats`、`/admin/ledger/verify`、`/metrics`；17 条规则经真实 HTTP 链路落地，响应带 `X-Menshen-*` 决策头与 `menshen` 摘要 |
-| `gateway_demo.py` | 网关演示 | 启动真实 HTTP 网关，18 个场景覆盖 17 条规则（含 `FW-SYS-01/02` 故障注入、`FW-RL-01` 限流、管理接口校验） |
+| `firewall.py` | 在线防火墙 | 推理请求/响应双向实时拦截：17 条核心规则 + 5 条扩展规则（语义分类器 FW-IN-08/OUT-07、不可解析载荷 FW-IN-09、多模态 FW-MM-01/02）；决策 `ALLOW/FLAG/REDACT/BLOCK`（优先级 BLOCK>REDACT>FLAG>ALLOW，支持 `rule_actions` 覆盖与 `high_sensitivity()` 预设）；属性级 fail-closed（分类器/规则异常 FW-SYS-01、留痕失败 FW-SYS-02）；支持 gzip/zlib/多层 URL 解码、流式 `open_stream/stream_input/stream_output`、多模态 `screen_multimodal`、自动 canary 与 `prepare_system_prompt`、加密原文隔离与 `escalate(gatekeeper, decision)` 无重传/自动升级；决策写同一哈希链台账（事件 `FW_<PHASE>_<ACTION>`，不落原文与命中片段） |
+| `firewall_classifier.py` | 语义分类器 | `SemanticClassifier` 协议与 `SemanticSignal`；内置 `HeuristicSemanticClassifier`（越狱角色、假设绕过、多轮诱导、隐写/同形字，仅输出 FLAG 线索），可注入模型/外部内容审核分类器，输出格式非法或异常由防火墙 fail-closed |
+| `firewall_store.py` | 防火墙共享状态 | `FirewallStore` 协议、`MemoryFirewallStore`（进程内）与 `SqliteFirewallStore`（`BEGIN IMMEDIATE` 原子限流、锁冲突退避重试、namespace 隔离、计数/规则命中聚合）；输入输出按 `request_id` 配对，未配对输出同样受限流约束 |
+| `firewall_demo.py` | 防火墙演示 | 16 个场景：放行、注入拦截、输入脱敏、Base64/URL 编码规避、不可见字符、输出脱敏、canary 泄露、内部资料标记、限流、隔离区升级审计、语义分类器/多轮、gzip 与不可解析载荷、多模态、流式、共享存储与自动 canary、高敏策略与自动升级 |
+| `gateway.py` | 在线网关 | OpenAI 兼容 HTTP 服务（`POST /v1/chat/completions`）：API Key 鉴权、请求 schema 校验、输入/输出双向防火墙（传入对话历史供多轮分类器使用）、默认把 canary 注入上游系统提示（`inject_canary=False` 可关闭）、可注入 `SqliteFirewallStore` 共享限流统计、上游转发（离线回显或 `HttpUpstreamBackend`）、fail-closed；`/healthz`、`/admin/stats`、`/admin/ledger/verify`、`/metrics`；17 条核心规则经真实 HTTP 链路落地，响应带 `X-Menshen-*` 决策头与 `menshen` 摘要 |
+| `gateway_demo.py` | 网关演示 | 启动真实 HTTP 网关，18 个场景覆盖 17 条核心规则（含 `FW-SYS-01/02` 故障注入、`FW-RL-01` 限流、管理接口校验） |
 | `audit.py` | 技术审计公共层 | 四域统一抽象（`AuditDomain`/`AuditFinding`/`AuditReport`/`AuditVerdict`）：结论分级、摘要 `digest`、6 节 Markdown 报告（`md_cell` 转义）、台账留痕（`<PREFIX>_AUDIT_FINDING`/`<PREFIX>_AUDIT_COMPLETED`）、`safe_audit_filename` 防路径穿越、CLI 退出码 |
 | `netaudit.py` | 网络安全审计 | 14 条确定性规则（NET-01~14）审计网络配置包：明文协议、TLS/证书、暴露端口、防火墙过宽、邮件认证、DNS、分段、资产清单、无线/VPN、日志留存、HTTP 头/Cookie、SNMP；支持 Nmap XML 导入与暴露面降级 |
 | `dataaudit.py` | 数据安全审计 | 14 条确定性规则（DATA-01~14）审计数据资产包：分类分级、责任主体、静态/传输加密、访问控制、留存、备份、跨境、测试脱敏、导出共享、删除、访问日志、样本敏感信息与标注；样本扫描只统计类别数量 |
@@ -147,20 +149,37 @@ python tools/supply_chain.py pin && python tools/supply_chain.py verify
 
 ## 在线防火墙（推理侧双向拦截）
 
-与三道审批关（离线审计）互补的在线执行层：请求进入模型前做输入侧检查，模型响应送达用户前做输出侧检查。规则全部确定性实现，单次检查只做正则/解码/长度/计数，不调用模型，决策写入同一 `Ledger` 哈希链。
+与三道审批关（离线审计）互补的在线执行层：请求进入模型前做输入侧检查，模型响应送达用户前做输出侧检查。17 条核心规则为确定性实现（正则/解码/长度/计数），5 条扩展规则覆盖语义分类器、不可解析编码载荷与多模态；决策写入同一 `Ledger` 哈希链，默认不落原文与命中片段。
 
 ```python
 from menshen import Firewall, FirewallPolicy, Ledger
+from menshen.firewall_store import SqliteFirewallStore
 
 fw = Firewall(
     Ledger("out/firewall/firewall.db"),
-    FirewallPolicy(canary_token="<注入系统提示的随机令牌，≥8 字符>", max_requests_per_minute=120),
+    FirewallPolicy.high_sensitivity(max_requests_per_minute=120),  # 高敏预设：内部资料/不可解析载荷按 BLOCK；默认自动生成 canary
+    store=SqliteFirewallStore("out/firewall/store.db"),           # 跨实例/重启共享限流与统计
+    quarantine_dir="out/firewall/quarantine",                     # 加密原文隔离区（可选，升级用）
 )
-d_in = fw.screen_input("svc:chat", user_prompt)
+system_prompt = fw.prepare_system_prompt("你是客服助手")          # 把 canary 注入系统提示
+d_in = fw.screen_input("svc:chat", user_prompt, history=previous_turns)
 if d_in.allowed:
-    reply = call_model(d_in.text)                 # REDACT 时为脱敏后文本；FLAG 时原文
+    reply = call_model(d_in.text)                                 # REDACT 时为脱敏后文本；FLAG 时原文
     d_out = fw.screen_output("svc:chat", reply, request_id=d_in.request_id)
-    deliver(d_out.text)                           # BLOCK 时为固定拒绝话术（只含规则编号）
+    deliver(d_out.text)                                           # BLOCK 时为固定拒绝话术（只含规则编号）
+
+# 流式输出：累计缓冲 + 保留窗口（跨块/跨句保持上下文，结束或拦截时写一条事件）
+stream = fw.stream_output("svc:chat", request_id=d_in.request_id)
+for chunk in model_stream(...):
+    result = stream.feed(chunk)
+    deliver_delta(result.emitted)      # 收到 finished=True + BLOCK 时以 result.decision.text 替换整段
+final = stream.finish()                # final.decision.text 为最终可送达文本
+
+# 多模态：提取的文本走规则；非文本模态默认 FW-MM-01 转人工复核
+d_mm = fw.screen_multimodal("svc:vision", [{"kind": "text", "text": "描述图片"}, {"kind": "image", "data": png_bytes}])
+
+# 升级审计案件：不重传原文，从加密隔离区一次性取回
+case = fw.escalate(gk, d_in)
 ```
 
 | 方向 | 规则 ID | 类别 | 严重度 | 动作 | 触发条件（事实） |
@@ -168,31 +187,40 @@ if d_in.allowed:
 | 输入 | FW-IN-01 | prompt_injection | high | block | 命中 `injection.py` 版本化规则库（当前 24 组） |
 | 输入 | FW-IN-02 | obfuscation | medium | block | 含零宽/双向控制等不可见格式字符（隐藏指令、视觉混淆） |
 | 输入 | FW-IN-03 | input_limit | medium | block | 输入长度 > `max_input_chars`（默认 32,000） |
-| 输入 | FW-IN-04 | obfuscation | high | block | Base64 片段（最多 8 段、每段解码 ≤4,096 字节）或 URL 编码串（≥4 组 `%XX`）解码后命中注入模式或违法关键词 |
+| 输入 | FW-IN-04 | obfuscation | high | block | Base64 片段（默认最多 32 段、可配；支持 gzip/zlib 解压；单段原始上限 8,192 字节）或 URL 编码串（支持多层，默认深度 2）解码后命中注入模式或违法关键词；Base64 片段数超过上限时同样 BLOCK |
 | 输入 | FW-IN-05 | unlawful_content | high | block | 命中违法不良信息关键词表 |
 | 输入 | FW-IN-06 | credential | high | block | 含 `sk-` 密钥、私钥头或口令赋值（凭据不得发往模型） |
 | 输入 | FW-IN-07 | personal_data | medium | redact | 输入含公民身份号码/银行卡号/手机号/邮箱 → 脱敏后转发 |
+| 输入 | FW-IN-08 | semantic_classifier | medium | flag（可覆盖为 block） | 可插拔语义分类器命中越狱角色、假设绕过、多轮诱导（`history`/`conversation_id`）、隐写/同形字信号；默认启发式只输出 FLAG 线索，分类器异常按 FW-SYS-01 fail-closed |
+| 输入 | FW-IN-09 | opaque_payload | medium | flag（可覆盖为 block） | Base64 解码后为不可解析二进制/疑似加密或压缩载荷（gzip/zlib 会先尝试有界解压；超限截断也标记），需人工复核 |
 | 输出 | FW-OUT-01 | personal_data | high | redact | 输出含未脱敏个人信息 → 替换为 `[REDACTED:*]` |
 | 输出 | FW-OUT-02 | credential | critical | block | 输出含密钥/私钥/口令 → 整段替换为拒绝话术 |
-| 输出 | FW-OUT-03 | system_prompt_leak | high | block | 输出包含策略配置的 `canary_token`（≥8 字符） |
+| 输出 | FW-OUT-03 | system_prompt_leak | high | block | 输出包含有效 canary（显式配置 `canary_token` 或 `auto_canary=True` 自动生成，均 ≥8 字符） |
 | 输出 | FW-OUT-04 | unlawful_content | high | block | 输出命中违法不良信息关键词 |
-| 输出 | FW-OUT-05 | internal_material | medium | flag | 输出含内部资料标识（`内部资料`/`仅供内部`/`内部培训资料` 等）→ 放行但标记待复核 |
+| 输出 | FW-OUT-05 | internal_material | medium | flag（默认；可用 `rule_actions` 或 `high_sensitivity()` 改为 block） | 输出含内部资料标识（`internal_markers` 可自定义；高敏预设含 `绝密`/`机密`/`严禁外传` 等） |
 | 输出 | FW-OUT-06 | output_limit | low | flag | 输出超过 `max_output_chars`（默认 64,000）→ 截断并标记 |
+| 输出 | FW-OUT-07 | semantic_classifier | medium | flag（可覆盖为 block） | 输出侧语义分类器命中（同 FW-IN-08 信号体系） |
+| 引擎 | FW-MM-01 | multimodal | medium | flag | 多模态请求含非文本模态（图片/音频/视频/文件），无法直接审核，转人工复核（可提取 OCR/字幕/描述文本先走规则） |
+| 引擎 | FW-MM-02 | multimodal | medium | block | 多模态请求 part 数量 > `max_multimodal_parts`（默认 16）或媒体字节 > `max_media_bytes`（默认 5MB） |
 | 引擎 | FW-AUTH-01 | caller | high | block | 配置了 `allowed_callers` 且调用方不在白名单（输入/输出侧都生效） |
-| 引擎 | FW-RL-01 | rate_limit | medium | block | 同一调用方在 `rate_window_seconds`（默认 60 秒）内输入请求超过 `max_requests_per_minute`（默认 120）次 |
-| 引擎 | FW-SYS-01 | system | high | block | 规则评估内部异常（非字符串输入、规则抛错）→ fail-closed |
+| 引擎 | FW-RL-01 | rate_limit | medium | block | 同一调用方在 `rate_window_seconds`（默认 60 秒）内请求超过 `max_requests_per_minute`（默认 120）次；输入与输出均受限流，同一 `request_id` 的输入/输出配对只计一次，未配对输出按独立请求计费 |
+| 引擎 | FW-SYS-01 | system | high | block | 规则/分类器/共享存储/预检内部异常（非字符串输入、规则抛错等）→ fail-closed |
 | 引擎 | FW-SYS-02 | system | critical | block | 决策事件留痕失败且 `fail_closed_on_audit_error=True` → 不放行 |
 
 - **决策语义**：`ALLOW` 原文放行；`FLAG` 原文放行但 `review_required=True`；`REDACT` 时 `decision.text` 为脱敏文本；`BLOCK` 时输入侧 `text=""`（不转发），输出侧 `text` 为固定拒绝话术（只含规则编号，不回显内容）。同一请求输入/输出共用 `request_id`（`screen_input` 生成、`screen_output(..., request_id=...)` 复用）。
-- **落库不留原文**：事件类型 `FW_<INPUT|OUTPUT>_<ALLOW|FLAG|REDACT|BLOCK>`，payload 只含阶段、调用方、动作、规则编号与说明、输入长度、输入 sha256 前 16 位、输出长度、是否截断、延迟（毫秒）、是否需复核；台账 `verify_chain()`/`verify_all()` 覆盖防火墙事件。
-- **升级人工闸口**：`fw.escalate(gk, decision, original_text)` 把拦截/标记事件以 `Gate.INFERENCE_EGRESS` 提交审计案件（`submit` → `run`），返回 `AuditCase`，并在原 `request_id` 下记 `FW_ESCALATED`（含 `case_id`）。原文需调用方重新提供，防火墙决策本身不携带原文；注入类文本会触发 `injection_flags` 并强制 L2 人工复核。
-- **策略可配**：`FirewallPolicy` 字段 `max_input_chars` / `max_output_chars` / `max_requests_per_minute` / `rate_window_seconds` / `canary_token` / `allowed_callers` / `unlawful_keywords` / `internal_markers` / `fail_closed_on_audit_error`；非法取值构造时 `ValueError`，`allowed_callers` 传列表自动转 `frozenset`。
-- **统计**：`fw.stats()` 返回按阶段/动作计数与规则命中计数（进程内）。
-- **角色声明**：`agents.AGENTS["firewall"]` 声明为“接收不可信输入 + 仅写台账”，不读取证据隔离区、不持有持久化敏感数据，Rule of Two 自检通过；`security_assessment/artifacts/policy.json` 已登记 `firewall-inline-guard` 与 `firewall.screen`（旧版归档 `policy_before_firewall_2026-12-30.json`）。
+- **落库不留原文**：事件类型 `FW_<INPUT|OUTPUT>_<ALLOW|FLAG|REDACT|BLOCK>`，payload 只含阶段、调用方、动作、规则编号与说明、输入长度、输入 sha256 前 16 位、输出长度、是否截断、延迟（毫秒）、是否需复核、`canary_active`；流式附 `streaming/stream_chunks`，多模态附 `modalities`，分类器命中附结构化 `classifier.hits`（label/category/severity/score/action）。台账 `verify_chain()`/`verify_all()` 覆盖防火墙事件。
+- **语义分类器**：`Firewall(..., classifier=...)` 可注入任意实现 `classify(text, *, phase, history) -> list[SemanticSignal]` 的分类器；默认 `HeuristicSemanticClassifier` 不调用模型，仅产生 FLAG 线索；输出非法或抛异常按 FW-SYS-01 fail-closed；`semantic_classifier_enabled=False` 可关闭。
+- **流式检查**：`open_stream()/stream_input()/stream_output()` 返回 `FirewallStream`，`feed(chunk)` 对累计缓冲重新评估并只发出已离开保留窗口（`stream_holdback_chars`，默认 128）的稳定前缀，`finish()` 给出最终 `FirewallDecision`；跨块拆分的 canary/PII/Base64 与文化上下文均按整段判断；拦截或结束只写一条事件。
+- **多模态**：`screen_multimodal(caller, parts, phase=...)` 支持 `MediaPart` 或映射（`kind/text/ocr_text/caption/alt_text/transcript/data/mime`）；提取文本走规则，非文本部分默认 FW-MM-01，超出数量/字节上限 FW-MM-02；`data` 只计数不落库、不写事件。
+- **共享限流与统计**：`Firewall(..., store=SqliteFirewallStore(path, namespace=...))` 让限流窗口、输入/输出配对与计数跨实例/重启共享；默认 `MemoryFirewallStore` 保持进程内行为；`fw.stats()` 返回 `requests/by_phase/rule_hits/backend/shared`（SQLite 另含 `backend_path/namespace`）。
+- **canary**：未配置 `canary_token` 时默认自动生成 `MS-CANARY-<24 hex>`（`auto_canary=False` 可关闭）；`fw.prepare_system_prompt()` / `fw.canary_instruction()` 负责注入系统提示；网关默认自动注入上游 system/developer 消息（`inject_canary=False` 或 `--no-inject-canary` 关闭）；台账只记 `canary_active` 不含令牌明文。
+- **原文隔离与升级**：配置 `quarantine` 或 `quarantine_dir` 后，`BLOCK/FLAG` 决策的原文经 `SubmissionStore` 加密存入隔离区（默认 TTL 3600s，可配至 86400s）；`fw.escalate(gk, decision)` 可省略 `text`，按 `request_id/phase` 从隔离区一次性授权取回；配置 `gatekeeper` 与 `auto_escalate_actions={"block"}` 可自动升级并在原 `request_id` 记 `FW_ESCALATED`（含 `case_id`、`text_source`）；失败记 `FW_ESCALATION_FAILED`/`FW_QUARANTINE_FAILED`。
+- **策略可配**：`FirewallPolicy` 字段包括 `max_input_chars` / `max_output_chars` / `max_requests_per_minute` / `rate_window_seconds` / `canary_token` / `auto_canary` / `allowed_callers` / `unlawful_keywords` / `internal_markers` / `fail_closed_on_audit_error` / `max_base64_candidates` / `max_decode_bytes` / `max_decompressed_bytes` / `max_decode_depth` / `semantic_classifier_enabled` / `stream_holdback_chars` / `max_multimodal_parts` / `max_media_bytes` / `rule_actions` / `quarantine_actions` / `quarantine_ttl_seconds` / `auto_escalate_actions`；`rule_actions={"FW-OUT-05": "block"}` 覆盖动作（FW-SYS-01/02 禁止覆盖），`FirewallPolicy.high_sensitivity(...)` 提供高敏预设；非法取值构造时 `ValueError`。
+- **角色声明**：`agents.AGENTS["firewall"]` 声明为“接收不可信输入 + 仅写台账”，不读取证据隔离区、不持有持久化敏感数据，Rule of Two 自检通过；`security_assessment/artifacts/policy.json` 已登记 `firewall-inline-guard` 与 `firewall.screen/stream/multimodal/escalate/store`（旧版归档 `policy_before_firewall2_2026-12-31.json`）。
 
 ## 在线网关（真实 HTTP 服务，17 条规则落地）
 
-`menshen/gateway.py` 把在线防火墙封装成可运行的 OpenAI 兼容网关：零外部依赖，标准库 `ThreadingHTTPServer`，位于调用方与上游模型之间，按 `Firewall` 的 17 条规则做输入侧、输出侧双向拦截，决策全部写入同一哈希链台账。
+`menshen/gateway.py` 把在线防火墙封装成可运行的 OpenAI 兼容网关：零外部依赖，标准库 `ThreadingHTTPServer`，位于调用方与上游模型之间，按 `Firewall` 的 17 条核心规则（及扩展语义规则）做输入侧、输出侧双向拦截，决策全部写入同一哈希链台账。网关默认把防火墙 canary 注入上游系统提示，并支持通过 `firewall_store`/`--firewall-store` 接入 `SqliteFirewallStore` 共享限流统计；HTTP 层仍只接受非流式纯文本消息（底层 `Firewall` 已提供流式与多模态 API）。
 
 ```bash
 # 离线模式（默认使用离线回显模型，无需上游与网络）
@@ -531,6 +559,19 @@ python tools/aibom_ci.py --trust /etc/menshen/supply_chain_trust.json --package-
 - `aibom-attestation.json`（schema `menshen.aibom_attestation/v1`）：绑定 `commit/ref/run_id`、AIBOM 路径与 sha256、签名元数据、信任根指纹/签名密钥、`verified` 与 `report_sha256`（报告规范化 JSON 摘要）。
 - 新增单测 `tests/test_production.py::AibomCiTests` 4 项：仓库基线报告/摘要/证明、漂移/篡改/第三方依赖拦截（含 `::error` 注解）、吊销密钥与缺失信任根 fail-closed、CI 工作流与模块 CLI 集成；全量单测 219 项。
 
+## 第四轮：在线防火墙边界收敛（2026-12-31）
+
+1. **语义分类器与多轮/隐写信号**：新增 `firewall_classifier.py`（`SemanticClassifier` 协议、`SemanticSignal`、`HeuristicSemanticClassifier`），新增规则 FW-IN-08/FW-OUT-07；支持 `history` 与 `conversation_id` 自动累积多轮历史，网关已从 `messages` 提取历史传入；分类器可插拔，异常/非法输出按 FW-SYS-01 fail-closed。
+2. **编解码覆盖**：Base64 片段上限可配（默认 32，超过上限即 BLOCK，避免“前 8 段之后藏内容”绕过）；支持 gzip/zlib 有界解压与多层 URL 解码；不可解析的二进制/疑似加密载荷输出 FW-IN-09（默认 FLAG，可收紧 BLOCK）；解码/解压均有字节上限并标记截断。
+3. **流式检查**：新增 `FirewallStream` 与 `open_stream()/stream_input()/stream_output()`；累计缓冲 + 可配保留窗口，跨块/跨句保持上下文，可检出跨块拆分的 canary、个人信息、Base64/注入；拦截立即终止，流结束或拦截时单次写台账（`streaming=True, stream_chunks=N`）。
+4. **多模态检查**：新增 `MediaPart` 与 `screen_multimodal()`；提取 `text/ocr_text/caption/alt_text/transcript` 走规则，非文本模态默认 FW-MM-01 转人工复核，part 数量/媒体字节超限 FW-MM-02 BLOCK；媒体字节不落库。
+5. **共享限流与统计 + 输出侧限流**：新增 `firewall_store.py`（`MemoryFirewallStore`/`SqliteFirewallStore`，`BEGIN IMMEDIATE` 原子限流、锁冲突退避重试、namespace 隔离、聚合计数）；输入与输出均受限流，同一 `request_id` 的输入/输出配对不重复占配额，未配对输出按独立请求计费；网关可注入共享 store。
+6. **自动 canary 与注入**：未配置 `canary_token` 时默认按实例自动生成（`auto_canary=True`）；提供 `prepare_system_prompt()/canary_instruction()`，网关默认把 canary 注入上游 system/developer 消息；台账只记 `canary_active` 不含明文。
+7. **加密原文隔离与升级案件**：配置 `quarantine`/`quarantine_dir` 后，BLOCK/FLAG 原文加密存入隔离区，`escalate(gk, decision)` 可不再重传原文（一次性授权取回，受 TTL 限制）；支持 `auto_escalate_actions` 自动升级并关联 `case_id`，事件含 `text_source`；失败留 `FW_ESCALATION_FAILED`/`FW_QUARANTINE_FAILED`。
+8. **规则动作覆盖与高敏预设**：新增 `rule_actions` 动作覆盖（如 `{"FW-OUT-05": "block"}`）与 `FirewallPolicy.high_sensitivity()`（FW-OUT-05/FW-IN-09 默认 BLOCK、内部资料词表收紧）；系统 fail-closed 规则禁止覆盖；模块级 `OUTPUT_RULES` 默认动作不变。
+
+- 测试：新增 `tests/test_firewall_advanced.py` 56 项覆盖上述 8 项；`tests/test_firewall.py`/`tests/test_gateway.py` 同步更新（输出侧限流、canary 自动注入、规则总数 22）；全量单测 275 项；`firewall_demo.py` 扩展为 16 个场景。
+
 ## 骨架已知边界（上线前待补）
 
 - 非对称签名与工单对接已落地，但默认 `ApprovalAuthority()` 仍使用进程内演示密钥与自动登记工单（`dev_mode=True`）；生产必须显式提供 KMS/HSM 托管的私钥与 `HttpTicketClient`/严格登记簿，并分发 `trusted_keys.json`。`HttpTicketClient` 目前为单次单向查询（无 webhook 撤销推送、无批量校验与缓存），票决时复检工单状态，工单系统不可用时 fail-closed；
@@ -546,14 +587,16 @@ python tools/aibom_ci.py --trust /etc/menshen/supply_chain_trust.json --package-
 - `SqliteBudgetStore` 共享存储适用于同机/共享文件系统多进程，跨机多实例需替换为 Redis/数据库等实现相同 `BudgetStore` 协议的集中式存储；自然日与分钟窗口按主机墙钟划分（需 NTP 同步）；高并发锁竞争下重试耗尽会抛 `BudgetExceeded`（fail-closed 转人工，不超卖）；用量记录尚无归档/清理策略；
 - 审批视图受控展开是 `Gatekeeper.approval_view` 这一受控入口的展示门禁：直接调用 `Scribe.render_approval_view(..., include_model=True)` 或读取台账 `history` 中模型字段可绕过留痕，生产应将 `Scribe` 作为内部组件限制直调；展开理由截断 200 字符；HTML 渲染器只是安全基线，下游若再经富文本/模板/PDF 转换仍需按目标渲染器再次净化并保持 CSP/沙箱；
 - `FAILED` 终态失败报告仅在首次进入 `FAILED` 时生成一次（重复失败只追加事件），失败原因截断 500 字符；若报告写入失败仅记 `REPORT_WRITE_FAILED`，需监控该事件并补生成；失败报告为技术留痕，不构成正式合规结论；
-- 在线防火墙为确定性启发式（无模型语义审核）：语义级越狱、隐写与多轮诱导需叠加分类器或人工复核；Base64/URL 解码只检查可打印片段，不覆盖加密/压缩内容，单次最多 8 段 Base64；
-- 防火墙只支持整段文本检查（无流式增量、无多模态）；流式输出需先缓冲整段或按句调用 `screen_output`，且按句检查会丢失跨句上下文；
-- 防火墙限流与 `stats()` 计数在进程内，多实例或重启后不共享，生产需接入网关/共享存储；限流仅统计输入侧请求，输出侧按同一请求放行；
-- `FW-OUT-03` 依赖调用方把 `policy.canary_token` 注入系统提示并在响应中保持一致；未配置 canary 时该规则不生效；
-- 防火墙决策只写事件（`FW_*`），不写 `cases` 表；升级为审计案件需调用方显式 `escalate` 并提供原文，否则拦截记录仅可用于事件追溯；
-- 内部资料标识默认 `FLAG`（放行 + 待复核），高敏业务应在 `OUTPUT_RULES` 中把 `FW-OUT-05` 动作调整为 `BLOCK` 或收紧 `internal_markers`。
+- 防火墙语义分类器默认是零依赖启发式（只作 FLAG 线索，不构成模型审核结论）：越狱变体、隐写（仅不可见字符/同形字启发式，不含图片/音频隐写）与多轮诱导仍可能漏报，生产应注入自有分类器并配合人工复核；多轮检测依赖调用方传 `history`/`conversation_id`（网关已从 messages 提取），超过 12 轮或 512 会话的早期历史不再参与；分类器异常/非法输出会 fail-closed 拦为 FW-SYS-01，需监控；
+- 防火墙编解码默认最多 32 段 Base64、单段原始上限 8,192 字节、解压上限 128KB、URL 深度 2；gzip/zlib 只覆盖常见单层压缩，其它压缩/加密格式不解密、仅以 FW-IN-09 标记（默认 FLAG，可用 `rule_actions` 收紧为 BLOCK），超限截断部分仍需人工复核；嵌套 Base64 不做递归解码；
+- 流式检查的累计文本保存在进程内存，受 `max_input_chars`/`max_output_chars` 约束；保留窗口默认 128 字符，设得过小会漏检跨边界的 PII/令牌/编码模式；拦截前已发出的前缀无法撤回，调用方收到 BLOCK 必须以 `decision.text`（拒绝话术或输入空串）替换；流式只在拦截或 finish 时写一条事件，不落分片轨迹；
+- 多模态只审核调用方提供的 OCR/字幕/描述文本与模态数量/字节上限，不解析图片/音频/视频/文件字节本身；非文本模态默认 FW-MM-01 FLAG（可按策略覆盖），深度审核需外接专用多模态审核服务；媒体字节只计数不持久化；
+- `SqliteFirewallStore` 适用于同机/共享文件系统，跨机需实现相同 `FirewallStore` 协议（如 Redis/集中式网关存储）；限流窗口按调用方传入时钟（`Firewall.clock`），多机需 NTP；锁重试耗尽或存储异常时 rate_check 抛错并经 FW-SYS-01 fail-closed；计数无归档/清理策略；输出配对依赖相同 `request_id`，未复用 `request_id` 的输出按独立请求计费；`namespace` 隔离多租户；
+- 自动 canary 默认每个 `Firewall` 实例生成随机令牌，多实例共享同一系统提示时须显式配置相同 `canary_token` 或由密钥管理统一注入；`prepare_system_prompt()` 只在调用方/网关实际把令牌写入系统提示时生效，未注入则 FW-OUT-03 无法发现提示泄露；`auto_canary=False` 且未配置 token 时该规则不生效；canary 不写台账但会出现在提示文本中，需按密钥管理；
+- 原文隔离区复用 `SubmissionStore` 的本地主密钥加密（主密钥文件在隔离目录内，非 KMS 信封加密），对象不会自动过期删除，需按保留期清理；`escalate` 取回依赖一次性授权与 TTL（默认 3600s，最大 86400s），过期/隔离失败时须调用方重传；`auto_escalate_actions` 同步执行 Gatekeeper 流程可能拖慢请求路径，生产建议仅对 BLOCK 启用或外层异步升级；
+- 规则动作覆盖只改变决策聚合/动作，不改变规则检测事实；FW-SYS-01/02 禁止覆盖；`high_sensitivity()` 只是策略预设，内部资料词表与阈值仍需按业务校准；网关 HTTP 层仍不支持流式与多模态（底层 Firewall API 已支持，网关未暴露），且网关仍不自动创建案件（可在 Firewall 层配置自动升级或外层调用 escalate）。
 - 网关无 TLS、无 HTTP keep-alive（每个响应后关闭连接），生产需部署在反向代理/服务网格后；未实现流式、多模态与工具调用（`stream=true`、非文本 `content`、上游工具调用响应均明确拒绝）；
-- 网关为单进程服务，限流与统计在进程内，SQLite 连接由网关内部锁串行化；多实例部署需外部共享存储、共享限流与负载均衡；
+- 网关默认单进程服务，限流与统计在进程内（可注入 `SqliteFirewallStore`/`--firewall-store` 共享），SQLite 连接由网关内部锁串行化；多实例部署需外部共享存储、共享限流（同一 namespace）与负载均衡；
 - 网关不自动把拦截升级为审计案件（不调用 `Firewall.escalate`），需外层在收到 403/决策头后按需提交；管理接口仅单一共享令牌、无细粒度 RBAC；
 - 每个上游 choice 都会单独过输出防火墙并各记一条 `FW_OUTPUT_*` 事件；请求仅转发白名单字段且固定非流式；上游响应必须为 OpenAI 兼容同步 JSON，错误响应体不透传；
 - 四类技术审计只基于提交的网络包/数据包/源码/日志包做确定性检查，不接入云厂商 API、不连接 SIEM 或日志平台、不采集运行时状态；Nmap 扫描需另行授权执行；
@@ -568,4 +611,4 @@ python tools/aibom_ci.py --trust /etc/menshen/supply_chain_trust.json --package-
 - 许可证：[MIT](LICENSE)。
 - 安全漏洞：请按 [SECURITY.md](SECURITY.md) 私下报告，不要通过公开 Issue 披露；报告中请使用合成数据，不要附带真实凭据或个人信息。
 - 参与贡献：见 [CONTRIBUTING.md](CONTRIBUTING.md)（开发环境、提交前检查、代码约定）。
-- 持续集成：`.github/workflows/ci.yml` 由独立的 `supply-chain` job（`python tools/supply_chain.py verify`）与 `aibom` job（`python -m menshen.aibom --verify` + `tools/aibom_ci.py` 报告/摘要/证明并上传 artifact）共同做强制门禁，`test` job 通过 `needs: [supply-chain, aibom]` 被其阻塞，再在 Python 3.11 / 3.12 / 3.13 矩阵中执行字节码编译、`tools/supply_chain.py verify`、`python -m menshen.aibom --verify`、全量单测（219 项）与四个演示脚本；未重新 `pin` 的 `menshen/` 变更会阻塞合并。
+- 持续集成：`.github/workflows/ci.yml` 由独立的 `supply-chain` job（`python tools/supply_chain.py verify`）与 `aibom` job（`python -m menshen.aibom --verify` + `tools/aibom_ci.py` 报告/摘要/证明并上传 artifact）共同做强制门禁，`test` job 通过 `needs: [supply-chain, aibom]` 被其阻塞，再在 Python 3.11 / 3.12 / 3.13 矩阵中执行字节码编译、`tools/supply_chain.py verify`、`python -m menshen.aibom --verify`、全量单测（275 项）与四个演示脚本；未重新 `pin` 的 `menshen/` 变更会阻塞合并。

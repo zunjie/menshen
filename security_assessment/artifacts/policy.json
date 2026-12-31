@@ -1,5 +1,5 @@
 {
-  "_comment": "门神系统策略快照（2026-12-31 第三轮：AIBOM 独立接入 CI/流水线——独立 aibom job 执行 python -m menshen.aibom --verify 与 tools/aibom_ci.py，校验签名/组件哈希/stdlib-only 依赖/provider 清单/签名密钥状态，产出报告、摘要、commit 绑定证明并上传 artifact；新增代理 aibom-verifier 与工具 aibom.verify；此前第二轮含供应链 Ed25519 非对称签名 + KMS/HSM 桥接与 CI 强制校验、按角色短时一次性解密取证通道、判官多窗口抽样与送审前脱敏、SQLite 共享预算/限流、注入规则库外置版本化与自检、审批视图签名身份+理由受控展开、报告多渲染器净化、FAILED 终态失败审计报告；历史版本见 policy_baseline_2026-12-30.json、policy_after_rms01_rms03_2026-12-30.json、policy_after_rms02_rms11_2026-12-30.json、policy_before_firewall_2026-12-30.json、policy_before_gateway_2026-12-30.json、policy_before_audit_2026-12-30.json、policy_before_logaudit_2026-12-30.json、policy_before_hardening_2026-12-31.json、policy_before_production2_2026-12-31.json、policy_before_aibom_ci_2026-12-31.json）",
+  "_comment": "门神系统策略快照（2026-12-31 第四轮：在线防火墙边界收敛——可插拔语义分类器与多轮/隐写信号、Base64/URL 编解码增强（gzip/zlib 解压、不可解析载荷和段数溢出 fail-closed）、流式累计缓冲检查与多模态提取文本审核、SQLite 共享限流统计与输入输出配对、自动 canary 生成与系统提示注入、加密原文隔离区与无重传/自动升级案件、rule_actions 覆盖与高敏预设；新增工具 firewall.stream / firewall.multimodal / firewall.escalate / firewall.store，防火墙可执行规则 22 条（17 核心 + 5 扩展）；历史版本见 policy_baseline_2026-12-30.json、policy_after_rms01_rms03_2026-12-30.json、policy_after_rms02_rms11_2026-12-30.json、policy_before_firewall_2026-12-30.json、policy_before_gateway_2026-12-30.json、policy_before_audit_2026-12-30.json、policy_before_logaudit_2026-12-30.json、policy_before_hardening_2026-12-31.json、policy_before_production2_2026-12-31.json、policy_before_aibom_ci_2026-12-31.json、policy_before_firewall2_2026-12-31.json）",
   "agents": [
     {
       "id": "gatekeeper-orchestrator",
@@ -56,7 +56,11 @@
       "id": "firewall-inline-guard",
       "tools": [
         "firewall.screen",
-        "ledger.append"
+        "ledger.append",
+        "firewall.stream",
+        "firewall.multimodal",
+        "firewall.escalate",
+        "firewall.store"
       ],
       "untrusted_input": true,
       "sensitive_access": false,
@@ -286,9 +290,39 @@
       "scope": [
         "read:prompt",
         "read:output",
-        "redact:inline"
+        "redact:inline",
+        "write:ledger",
+        "read:quarantine_plaintext"
       ],
-      "irreversible": false
+      "irreversible": false,
+      "limits": {
+        "rules": 22,
+        "core_rules": 17,
+        "extended_rules": [
+          "FW-IN-08",
+          "FW-IN-09",
+          "FW-OUT-07",
+          "FW-MM-01",
+          "FW-MM-02"
+        ],
+        "semantic_classifier": {
+          "default": "heuristic-semantic/2026-12-31.1",
+          "pluggable": true,
+          "fail_closed": true
+        },
+        "encoding": {
+          "base64_segments_max": 32,
+          "gzip_zlib_decompress": true,
+          "url_decode_depth": 2,
+          "opaque_payload_rule": "FW-IN-09"
+        },
+        "canary": {
+          "auto_generate": true,
+          "inject_helper": true
+        },
+        "fail_closed": true,
+        "audit_payload_excludes_plaintext": true
+      }
     },
     {
       "name": "gateway.forward",
@@ -546,6 +580,80 @@
         ],
         "ci_job": "aibom",
         "blocks_test_job": true
+      }
+    },
+    {
+      "name": "firewall.stream",
+      "scope": [
+        "read:prompt",
+        "read:output",
+        "redact:inline",
+        "write:ledger"
+      ],
+      "irreversible": false,
+      "limits": {
+        "streaming": true,
+        "holdback_window_chars": 128,
+        "cross_chunk_context": true,
+        "single_event_per_stream": true,
+        "fail_closed": true
+      }
+    },
+    {
+      "name": "firewall.multimodal",
+      "scope": [
+        "read:prompt",
+        "read:media_metadata",
+        "redact:inline",
+        "write:ledger"
+      ],
+      "irreversible": false,
+      "limits": {
+        "max_parts": 16,
+        "max_media_bytes": 5242880,
+        "non_text_requires_review": true,
+        "rules": [
+          "FW-MM-01",
+          "FW-MM-02"
+        ],
+        "media_bytes_not_stored": true
+      }
+    },
+    {
+      "name": "firewall.escalate",
+      "scope": [
+        "write:cases",
+        "write:ledger",
+        "read:quarantine_plaintext"
+      ],
+      "irreversible": false,
+      "limits": {
+        "requires_gatekeeper": true,
+        "quarantine_encrypted_at_rest": true,
+        "quarantine_ttl_seconds": 3600,
+        "single_use_grant": true,
+        "auto_escalate_supported": true,
+        "explicit_text_supported": true
+      }
+    },
+    {
+      "name": "firewall.store",
+      "scope": [
+        "read:rate_limit",
+        "write:rate_limit",
+        "read:stats",
+        "write:stats"
+      ],
+      "irreversible": false,
+      "limits": {
+        "backends": [
+          "memory",
+          "sqlite"
+        ],
+        "shared_across_instances": true,
+        "input_output_pairing": true,
+        "output_side_rate_limited": true,
+        "fail_closed": true
       }
     }
   ],

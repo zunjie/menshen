@@ -6,9 +6,9 @@
   "components": [
     {
       "path": "__init__.py",
-      "sha256": "44a712a8edae423818b5054c4149b24f6dca1ae443f5ae9b363a9c82c83472ca",
-      "bytes": 5815,
-      "lines": 183
+      "sha256": "06889ceb11be7cf90f9de89503c43bca2e893d13d592b730fa76251adef3018f",
+      "bytes": 6488,
+      "lines": 201
     },
     {
       "path": "agents.py",
@@ -84,15 +84,27 @@
     },
     {
       "path": "firewall.py",
-      "sha256": "7b7ec713795c9e517bda33d93360185934bc8999bffa644070d3c8ba8f6c1487",
-      "bytes": 25455,
-      "lines": 604
+      "sha256": "14bacc973bf212c239eae9c1c5e6173ac24ab2530b863896b798606410bbd448",
+      "bytes": 67458,
+      "lines": 1579
+    },
+    {
+      "path": "firewall_classifier.py",
+      "sha256": "4b472e66fba7c57cdebad4c7166a4a9230a83f076b754e06e3883d8fef3cf7f6",
+      "bytes": 9120,
+      "lines": 227
     },
     {
       "path": "firewall_demo.py",
-      "sha256": "4c0fd3aad0b6b596e621e937c0535c7ec5b9f0e33e7190d09e53b84616648196",
-      "bytes": 6358,
-      "lines": 135
+      "sha256": "c682efc5543cc3d73d3cf8d6c5775b0a1ccdee84de81432c466448eed8674745",
+      "bytes": 11072,
+      "lines": 222
+    },
+    {
+      "path": "firewall_store.py",
+      "sha256": "beb8ebdc2323c685bf36c2dab87d52c06ee56ba67bb3ed7309b80cf94681a98d",
+      "bytes": 12717,
+      "lines": 321
     },
     {
       "path": "forensics.py",
@@ -108,14 +120,14 @@
     },
     {
       "path": "gateway.py",
-      "sha256": "f027031043c3f646bf28661de8e8049f0544f4b50013e1910ab9cf40e67d50ad",
-      "bytes": 51608,
-      "lines": 1128
+      "sha256": "5198cbec394e58dbf849eed4e6b6b4b596b02fb004b7995efbf016420cc2791e",
+      "bytes": 54497,
+      "lines": 1175
     },
     {
       "path": "gateway_demo.py",
-      "sha256": "c456104666cb5730f6bec831573356c225c619b9c389d7c1054db33c2ea166ff",
-      "bytes": 17583,
+      "sha256": "c45ce06097f7ada45b792f139da9f3ff9aa1604cf16537ef75eca9795d92d571",
+      "bytes": 17593,
       "lines": 353
     },
     {
@@ -168,7 +180,7 @@
     },
     {
       "path": "provider_lock.json",
-      "sha256": "d79c63f0550edb70e8053b691519c2d3766aaecac4dada271da784b24c35f311",
+      "sha256": "c537b8537196f472a4fb8d93c70002a92f9cada00509ddadbba411087eef30ae",
       "bytes": 855,
       "lines": 21
     },
@@ -252,8 +264,8 @@
     },
     {
       "path": "vault.py",
-      "sha256": "c4dc2d5755399d1640104660018555cb7b40916f19f8665b7781e7c3ab2767a3",
-      "bytes": 23747,
+      "sha256": "6c4f350d2b699845092689a25c7d9429582742e9f9af2a5f082c34c3ea76e916",
+      "bytes": 23761,
       "lines": 521
     }
   ],
@@ -271,6 +283,7 @@
       "datetime",
       "enum",
       "functools",
+      "gzip",
       "hashlib",
       "hmac",
       "html",
@@ -295,7 +308,8 @@
       "types",
       "typing",
       "urllib",
-      "xml"
+      "xml",
+      "zlib"
     ],
     "third_party": []
   },
@@ -312,6 +326,6 @@
       }
     }
   },
-  "generated_at": "2026-12-31T10:33:10",
-  "signature": "15117f9ccef806d5b86a441a1228f48f7f1061ee2c45a282cd8316171f1e25eea11cec223a3e7415e00f767a4da99ee8b90bc0228f1e5f2466872007241e3006"
+  "generated_at": "2026-12-31T14:16:31",
+  "signature": "0667ff3884d5afaeaa78cf3b8b75d5c6346009db2b340ccdeec3404119326cef7a347d9460514a7c335905cf0f83fee6fe2c7e167dffa3fa84bc691ce36d5303"
 }

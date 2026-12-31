@@ -17,7 +17,7 @@ from pathlib import Path
 
 import menshen.firewall as firewall_module
 from menshen import FirewallAction, FirewallPolicy, Gateway, GatewayConfig, Ledger, Severity
-from menshen.firewall import ALL_RULE_IDS, FirewallRule
+from menshen.firewall import CORE_RULE_IDS, FirewallRule
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -327,15 +327,15 @@ def main() -> None:
         )
 
         hits = stats_data["firewall"]["rule_hits"]
-        print("\n  17 条规则命中覆盖：")
+        print("\n  17 条核心规则命中覆盖：")
         missing = []
-        for rule_id in ALL_RULE_IDS:
+        for rule_id in CORE_RULE_IDS:
             count = hits.get(rule_id, 0)
             print(f"    {rule_id}: {count}")
             if count <= 0:
                 missing.append(rule_id)
-        covered = len(ALL_RULE_IDS) - len(missing)
-        print(f"\n  规则覆盖：{covered}/{len(ALL_RULE_IDS)}   台账事件总数：{stats_data['ledger']['events']}")
+        covered = len(CORE_RULE_IDS) - len(missing)
+        print(f"\n  规则覆盖：{covered}/{len(CORE_RULE_IDS)}   台账事件总数：{stats_data['ledger']['events']}")
         print(
             f"  哈希链校验：{'通过' if integrity.get('chain_ok') else '失败'}    "
             f"快照校验：{'通过' if integrity.get('snapshots_ok') else '失败'}"

@@ -455,6 +455,89 @@
         },
         "required": []
       }
+    },
+    {
+      "name": "firewall.stream",
+      "description": "对流式输入/输出做增量检查：维护累计缓冲与保留窗口，跨块跨句保持上下文并检测被拆分到多个块的 canary、个人信息与编码载荷；命中拦截立即终止，流结束时单次写入 FW_* 决策事件，流式事件带 streaming 与 stream_chunks 字段。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "caller": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "input",
+              "output"
+            ]
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "caller"
+        ]
+      }
+    },
+    {
+      "name": "firewall.multimodal",
+      "description": "对多模态请求做检查：提取 text 与 OCR/字幕/描述文本走规则引擎，非文本模态本身无法直接审核，默认记录 FW-MM-01 转人工复核；part 数量或媒体字节超过策略上限时以 FW-MM-02 拦截；不保存媒体字节，事件只记模态类型与摘要。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "caller": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "caller"
+        ]
+      }
+    },
+    {
+      "name": "firewall.escalate",
+      "description": "把防火墙拦截/标记升级为审计案件：可从加密原文隔离区按 request_id 一次性取回原文（无需调用方重传）或使用调用方提供的原文，提交三道门并写入 FW_ESCALATED 关联 case_id；配置 gatekeeper 与 auto_escalate_actions 可自动升级。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "gate": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
+        ]
+      }
+    },
+    {
+      "name": "firewall.store",
+      "description": "提供防火墙限流窗口与决策计数的共享存储：支持进程内与 SQLite 后端，跨实例/重启共享，原子限流并抑制并发超卖；输入与输出请求按 request_id 配对，未配对的输出请求同样消耗限流配额，防止输出侧绕过。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          }
+        },
+        "required": []
+      }
     }
   ]
 }

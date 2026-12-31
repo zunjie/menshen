@@ -12,6 +12,10 @@ from .firewall import (
     FirewallFinding,
     FirewallPhase,
     FirewallPolicy,
+    FirewallQuarantineError,
+    FirewallStream,
+    MediaPart,
+    StreamResult,
 )
 from .gatekeeper import Gatekeeper, GatekeeperError
 from .inputs import SubmissionError, validate_submission
@@ -88,6 +92,15 @@ __all__ = [
     "FirewallFinding",
     "FirewallPhase",
     "FirewallPolicy",
+    "FirewallQuarantineError",
+    "FirewallStream",
+    "MediaPart",
+    "StreamResult",
+    "HeuristicSemanticClassifier",
+    "SemanticSignal",
+    "SqliteFirewallStore",
+    "MemoryFirewallStore",
+    "FirewallStoreError",
     "Gate",
     "Gatekeeper",
     "GatekeeperError",
@@ -167,6 +180,11 @@ _LAZY_EXPORTS = {
     "SupplyChainError": ("supply_chain", "SupplyChainError"),
     "LocalSigner": ("supply_chain", "LocalSigner"),
     "KmsBridgeSigner": ("supply_chain", "KmsBridgeSigner"),
+    "HeuristicSemanticClassifier": ("firewall_classifier", "HeuristicSemanticClassifier"),
+    "SemanticSignal": ("firewall_classifier", "SemanticSignal"),
+    "SqliteFirewallStore": ("firewall_store", "SqliteFirewallStore"),
+    "MemoryFirewallStore": ("firewall_store", "MemoryFirewallStore"),
+    "FirewallStoreError": ("firewall_store", "FirewallStoreError"),
 }
 
 

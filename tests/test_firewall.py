@@ -228,13 +228,20 @@ class EngineGuardTests(FirewallTestBase):
 
     def test_rate_limit_and_window_recovery(self) -> None:
         fw = Firewall(self.ledger, FirewallPolicy(max_requests_per_minute=3, rate_window_seconds=60), clock=self.clock)
-        actions = [fw.screen_input("svc:chat", f"问题 {i}").action for i in range(3)]
+        decisions = [fw.screen_input("svc:chat", f"问题 {i}") for i in range(3)]
+        fw_request_ids = [decision.request_id for decision in decisions]
+        actions = [decision.action for decision in decisions]
         self.assertEqual(actions, [FirewallAction.ALLOW] * 3)
         blocked = fw.screen_input("svc:chat", "问题 4")
         self.assertIs(blocked.action, FirewallAction.BLOCK)
         self.assertIn("FW-RL-01", blocked.rules)
-        # 输出侧不计入请求限流
-        self.assertIs(fw.screen_output("svc:chat", "回答").action, FirewallAction.ALLOW)
+        # 同一 request_id 的输出侧配对放行，不额外占用配额
+        paired = fw.screen_output("svc:chat", "回答", request_id=fw_request_ids[0])
+        self.assertIs(paired.action, FirewallAction.ALLOW)
+        # 未配对的输出侧请求同样受限流约束（关闭输出侧绕过）
+        unpaired = fw.screen_output("svc:chat", "回答")
+        self.assertIs(unpaired.action, FirewallAction.BLOCK)
+        self.assertIn("FW-RL-01", unpaired.rules)
         self.clock.advance(61)
         self.assertIs(fw.screen_input("svc:chat", "窗口后的问题").action, FirewallAction.ALLOW)
         # 其他调用方互不影响

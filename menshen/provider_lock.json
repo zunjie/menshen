@@ -2,7 +2,7 @@
   "schema": "menshen.provider_lock/v2",
   "alg": "Ed25519",
   "key_id": "fb1f5de61ba849c5",
-  "generated_at": "2026-12-31T10:33:10",
+  "generated_at": "2026-12-31T14:16:31",
   "providers": {
     "stub-judge-v0.1": {
       "manifest": {
@@ -17,5 +17,5 @@
       "signature": "f6f51aa08212a72c713e3c042ddadf45b5c15076aa5e591c93fda058e9185eed7fcf5ba7e6921a2c29a22df512f44ea5de79c63f2530835c30ed5d5efe4f5106"
     }
   },
-  "signature": "4beaed09ca24966a1a4d2b8f6c06c9ab322116977bef3c16a09545ad501e38a21a3c580c7fb535d35854a093812e5fbe9edd003982ce552686fe78a0bfa78a08"
+  "signature": "7fd77f7d8711763231466a95c61b0c1915128133fca071c1e99e71db9d0fc87b2652a0c5cc653e3238e417168bf4f2207c12e5e231aa7743a30a6f187b93fa0e"
 }

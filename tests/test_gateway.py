@@ -204,13 +204,11 @@ class GatewayHappyPathTests(GatewayTestBase):
         sent = self.backend.calls[0]
         self.assertEqual(sent["model"], "client-model")
         self.assertFalse(sent["stream"])
-        self.assertEqual(
-            sent["messages"],
-            [
-                {"role": "system", "content": "你是客服助手"},
-                {"role": "user", "content": "如何办理居住证？"},
-            ],
-        )
+        self.assertEqual(len(sent["messages"]), 2)
+        self.assertEqual(sent["messages"][0]["role"], "system")
+        self.assertTrue(sent["messages"][0]["content"].startswith("你是客服助手"))
+        self.assertIn(CANARY, sent["messages"][0]["content"])
+        self.assertEqual(sent["messages"][1], {"role": "user", "content": "如何办理居住证？"})
         self.assertEqual(sent["temperature"], 0.3)
         self.assertEqual(sent["top_p"], 0.9)
         self.assertEqual(sent["max_tokens"], 64)
@@ -320,7 +318,7 @@ class GatewayInputRuleTests(GatewayTestBase):
         data = json.loads(body)
         self.assertEqual(data["menshen"]["input_action"], "redact")
         self.assertIn("FW-IN-07", data["menshen"]["rules"])
-        forwarded = self.backend.calls[0]["messages"][0]["content"]
+        forwarded = self.backend.calls[0]["messages"][-1]["content"]
         self.assertNotIn(PHONE, forwarded)
         self.assertNotIn(IDCARD, forwarded)
         self.assertIn("[REDACTED:PHONE]", forwarded)
@@ -459,7 +457,9 @@ class GatewayUpstreamFailureTests(GatewayTestBase):
         self.assertNotEqual(seen["headers"].get("authorization"), "Bearer " + API_KEY)
         self.assertEqual(seen["body"]["model"], "m1")
         self.assertFalse(seen["body"]["stream"])
-        self.assertEqual(seen["body"]["messages"][0]["content"], "请代理这条消息")
+        self.assertEqual(seen["body"]["messages"][0]["role"], "system")
+        self.assertIn(CANARY, seen["body"]["messages"][0]["content"])
+        self.assertEqual(seen["body"]["messages"][1]["content"], "请代理这条消息")
         self.assertEqual(seen["body"]["temperature"], 0.2)
 
         FakeUpstream.fail = True
@@ -570,7 +570,8 @@ class GatewayAdminTests(GatewayTestBase):
 
 class GatewayFaultAndRoleTests(GatewayTestBase):
     def test_system_rules_fail_closed_with_17_rules_declared(self) -> None:
-        self.assertEqual(len(ALL_RULE_IDS), 17)
+        # 17 条核心规则 + 5 条扩展规则（语义分类/不可解析载荷/多模态）
+        self.assertEqual(len(ALL_RULE_IDS), 22)
         _, url = self.start_gateway()
 
         def boom(text: str, policy: FirewallPolicy) -> list[str]:
