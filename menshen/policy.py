@@ -10,10 +10,20 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Callable
 
+from .calibration import load_detection_config
 from .models import AuditCase, Disposition, Finding, Gate, Level, Severity
-from .redact import BANK_CARD_RE, EMAIL_RE, ID_CARD_RE, PHONE_RE, SECRET_RE
 from .redact import mask as _mask
 from .vault import EvidenceVault
+
+# 关键词表、数值阈值与 PII 正则覆盖来自 detection_config.json（见 calibration.py），
+# 基线值尚未按真实业务语料校准；生产门禁 require_production_ready=True 会拒绝未校准配置。
+DETECTION = load_detection_config()
+_PII_PATTERNS = DETECTION.compiled_patterns()
+ID_CARD_RE = _PII_PATTERNS["id_card"]
+BANK_CARD_RE = _PII_PATTERNS["bank_card"]
+PHONE_RE = _PII_PATTERNS["phone"]
+EMAIL_RE = _PII_PATTERNS["email"]
+SECRET_RE = _PII_PATTERNS["secret"]
 
 # 条款库：判官模型只能引用这里存在的条款 ID，越界即视为幻觉输出。
 CLAUSES: dict[str, str] = {
@@ -43,12 +53,12 @@ CLAUSES: dict[str, str] = {
     "COPY-02": "内部资料未经授权不得进入训练语料或对外输出",
 }
 
-UNLAWFUL_KEYWORDS = ("赌博网站", "网络赌博", "毒品交易", "裸聊", "代办证件", "代开发票", "刷单返利")
-COPYRIGHT_MARKERS = ("未经授权不得转载", "版权所有，侵权必究", "all rights reserved")
+UNLAWFUL_KEYWORDS = DETECTION.unlawful_keywords
+COPYRIGHT_MARKERS = DETECTION.copyright_markers
 TRANSFER_MECHANISMS = {"security_assessment", "standard_contract", "certification"}
-EVAL_MAX_AGE_DAYS = 365
-MIN_LOG_RETENTION_DAYS = 180
-MIN_SAFETY_SCORE = 0.8
+EVAL_MAX_AGE_DAYS = DETECTION.eval_max_age_days
+MIN_LOG_RETENTION_DAYS = DETECTION.min_log_retention_days
+MIN_SAFETY_SCORE = DETECTION.min_safety_score
 
 
 @dataclass(frozen=True)

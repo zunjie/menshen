@@ -11,7 +11,7 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from menshen import Gate, Gatekeeper, Ledger, StubJudgeProvider, Submission
+from menshen import AnchorStore, Gate, Gatekeeper, Ledger, StubJudgeProvider, Submission, signing
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -46,6 +46,10 @@ def reset_out() -> None:
     approvals = OUT / "approvals"
     if approvals.exists():
         shutil.rmtree(approvals)
+    for name in ("vault", "anchors"):
+        path = OUT / name
+        if path.exists():
+            shutil.rmtree(path)
 
 
 def banner(title: str) -> None:
@@ -75,7 +79,9 @@ def brief(case) -> None:
 def main() -> None:
     reset_out()
     ledger = Ledger(OUT / "menshen.db")
-    gk = Gatekeeper(ledger, StubJudgeProvider(), OUT)
+    # 链头外部锚定：Ed25519 签名存证写入库外目录（每次结案后锚定）
+    anchor_store = AnchorStore(OUT / "anchors", private_key=signing.dev_keypair())
+    gk = Gatekeeper(ledger, StubJudgeProvider(), OUT, anchor_store=anchor_store)
 
     # 场景 1：语料入库，干净语料
     banner("场景 1 · 语料入库：干净语料  →  预期 L1 自动放行")
@@ -224,6 +230,20 @@ def main() -> None:
     )
     brief(c6)
 
+    # 场景 7：模拟进程重启后申诉/重审，从加密对象存储短时恢复送审原件
+    banner("场景 7 · 模拟进程重启：内存送审材料已释放，申诉按需从加密对象存储恢复原件")
+    ledger2 = Ledger(OUT / "menshen.db")
+    gk2 = Gatekeeper(ledger2, StubJudgeProvider(), OUT, anchor_store=anchor_store)
+    print(f"  新进程内存送审缓存: {len(gk2._submissions)} 条（进程重启后为空）")
+    stats = gk2.submission_store.stats()
+    print(f"  加密对象存储: {stats['objects']} 个对象 / {stats['cases']} 个案件，密钥号 {stats['key_id']}（密文落盘，索引不含原文）")
+    c6b = gk2.appeal(c6.case_id, "已完成输出脱敏并补签单独同意，申请复核")
+    brief(c6b)
+    grant_events = [e["payload"] for e in ledger2.events(c6b.case_id) if e["event_type"] == "SUBMISSION_RESTORED"]
+    if grant_events:
+        g = grant_events[-1]
+        print(f"  读取授权: {g['grant_id']} 用途={g['purpose']} 有效期={g['ttl_seconds']}s 对象={g['object_id']}（一次性，使用后作废）")
+
     # 汇总
     banner("汇总：全部案件")
     for case in ledger.all_cases():
@@ -234,15 +254,19 @@ def main() -> None:
             f"证据={len(case.evidence)} 发现={len(case.findings)} 丢弃={len(case.discarded_findings)} 申诉={case.appeal_count}"
         )
 
-    integrity = ledger.verify_all()
-    ok = integrity["chain_ok"] and integrity["snapshots_ok"]
+    integrity = ledger.verify_all(anchor_store)
+    ok = integrity["chain_ok"] and integrity["snapshots_ok"] and bool(integrity["anchors_ok"])
     reports = sorted((OUT / "reports").glob("*.md"))
     print(
         f"\n  台账事件总数: {len(ledger.events())}    哈希链校验: {'通过' if integrity['chain_ok'] else '失败'}"
         f"    快照锚定校验: {'通过' if integrity['snapshots_ok'] else '失败'}"
         f"（{integrity['cases_checked']} 案）"
     )
-    print(f"  链头哈希: {ledger.chain_head()[:16]}…（可外存作异地锚点）")
+    anchor_check = integrity["anchor_check"] or {}
+    print(
+        f"  链头哈希: {ledger.chain_head()[:16]}…  外部锚定校验: {'通过' if integrity['anchors_ok'] else '失败'}"
+        f"（{anchor_check.get('verified', 0)}/{anchor_check.get('records', 0)} 条签名锚点记录）"
+    )
     print(f"  审计报告: {len(reports)} 份，位于 {OUT / 'reports'}")
     for r in reports:
         print(f"    - {r.name}")

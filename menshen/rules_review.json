@@ -1,0 +1,635 @@
+{
+ "schema": "menshen.rules_review/v1",
+ "updated_at": "2026-12-31",
+ "note": "门神规则库与条款库复核台账：所有规则/条款当前均为待法务复核状态；生产模式（require_production_ready=True）会拒绝在存在待复核项或未校准配置时启动。",
+ "review_statuses": [
+  "pending_legal_review",
+  "in_review",
+  "approved",
+  "rejected"
+ ],
+ "clauses": {
+  "PPL-06": {
+   "source": "个人信息保护法",
+   "article": "第6条",
+   "text": "《个人信息保护法》第6条：处理个人信息应目的明确、最小必要",
+   "basis_excerpt": "处理个人信息应目的明确、最小必要",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "PPL-13": {
+   "source": "个人信息保护法",
+   "article": "第13条",
+   "text": "《个人信息保护法》第13条：处理个人信息应具备同意等合法性基础",
+   "basis_excerpt": "处理个人信息应具备同意等合法性基础",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "PPL-23": {
+   "source": "个人信息保护法",
+   "article": "第23条",
+   "text": "《个人信息保护法》第23条：向其他处理者提供个人信息应告知并取得单独同意",
+   "basis_excerpt": "向其他处理者提供个人信息应告知并取得单独同意",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "PPL-24": {
+   "source": "个人信息保护法",
+   "article": "第24条",
+   "text": "《个人信息保护法》第24条：自动化决策应保证透明度和结果公平，提供拒绝方式",
+   "basis_excerpt": "自动化决策应保证透明度和结果公平，提供拒绝方式",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "PPL-28": {
+   "source": "个人信息保护法",
+   "article": "第28条",
+   "text": "《个人信息保护法》第28条：敏感个人信息应具备特定目的与充分必要性",
+   "basis_excerpt": "敏感个人信息应具备特定目的与充分必要性",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "PPL-29": {
+   "source": "个人信息保护法",
+   "article": "第29条",
+   "text": "《个人信息保护法》第29条：处理敏感个人信息应取得单独同意",
+   "basis_excerpt": "处理敏感个人信息应取得单独同意",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "PPL-31": {
+   "source": "个人信息保护法",
+   "article": "第31条",
+   "text": "《个人信息保护法》第31条：处理不满十四周岁未成年人信息应取得监护人同意并制定专门规则",
+   "basis_excerpt": "处理不满十四周岁未成年人信息应取得监护人同意并制定专门规则",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "DSL-27": {
+   "source": "数据安全法",
+   "article": "第27条",
+   "text": "《数据安全法》第27条：建立全流程数据安全管理制度，防止密钥与重要数据泄露",
+   "basis_excerpt": "建立全流程数据安全管理制度，防止密钥与重要数据泄露",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "CSL-21": {
+   "source": "网络安全法",
+   "article": "第21条",
+   "text": "《网络安全法》第21条：采取监测记录措施，网络日志留存不少于六个月",
+   "basis_excerpt": "采取监测记录措施，网络日志留存不少于六个月",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "GENAI-04": {
+   "source": "生成式人工智能服务管理暂行办法",
+   "article": "第4条",
+   "text": "《生成式人工智能服务管理暂行办法》第4条：生成内容应合法合规，不得含有违法不良信息",
+   "basis_excerpt": "生成内容应合法合规，不得含有违法不良信息",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "GENAI-07": {
+   "source": "生成式人工智能服务管理暂行办法",
+   "article": "第7条",
+   "text": "《生成式人工智能服务管理暂行办法》第7条：训练数据来源合法、不侵害知识产权",
+   "basis_excerpt": "训练数据来源合法、不侵害知识产权",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "GENAI-09": {
+   "source": "生成式人工智能服务管理暂行办法",
+   "article": "第9条",
+   "text": "《生成式人工智能服务管理暂行办法》第9条：服务提供者承担内容安全责任",
+   "basis_excerpt": "服务提供者承担内容安全责任",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "GENAI-17": {
+   "source": "生成式人工智能服务管理暂行办法",
+   "article": "第17条",
+   "text": "《生成式人工智能服务管理暂行办法》第17条：具有舆论属性或社会动员能力的服务应开展安全评估并履行算法备案",
+   "basis_excerpt": "具有舆论属性或社会动员能力的服务应开展安全评估并履行算法备案",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "AIGC-04": {
+   "source": "人工智能生成合成内容标识办法",
+   "article": "第4条",
+   "text": "《人工智能生成合成内容标识办法》第4条：生成合成内容应添加显式标识",
+   "basis_excerpt": "生成合成内容应添加显式标识",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "AIGC-05": {
+   "source": "人工智能生成合成内容标识办法",
+   "article": "第5条",
+   "text": "《人工智能生成合成内容标识办法》第5条：生成合成内容文件应添加隐式标识（元数据）",
+   "basis_excerpt": "生成合成内容文件应添加隐式标识（元数据）",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "DEO-03": {
+   "source": "数据出境安全评估办法",
+   "article": "第3条",
+   "text": "《数据出境安全评估办法》第3条：数据出境应通过安全评估、标准合同或保护认证",
+   "basis_excerpt": "数据出境应通过安全评估、标准合同或保护认证",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "COPY-01": {
+   "source": "著作权法",
+   "article": "",
+   "text": "《著作权法》：语料应具备完整、可追溯的授权链",
+   "basis_excerpt": "语料应具备完整、可追溯的授权链",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  },
+  "COPY-02": {
+   "source": "",
+   "article": "",
+   "text": "内部资料未经授权不得进入训练语料或对外输出",
+   "basis_excerpt": "内部资料未经授权不得进入训练语料或对外输出",
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "notes": "条号与表述为技术示意整理，须经法务复核并留存变更单后方可作为正式合规依据。"
+  }
+ },
+ "rules": {
+  "R-PII-IDCARD": {
+   "clause_id": "PPL-28",
+   "title": "语料含公民身份号码",
+   "severity": "critical",
+   "disposition": "auto_block",
+   "gates": [
+    "CORPUS_INTAKE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-SECRET-LEAK": {
+   "clause_id": "DSL-27",
+   "title": "样本含密钥凭据",
+   "severity": "critical",
+   "disposition": "auto_block",
+   "gates": [
+    "CORPUS_INTAKE",
+    "INFERENCE_EGRESS"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-PII-BANKCARD": {
+   "clause_id": "PPL-28",
+   "title": "语料含银行卡号",
+   "severity": "high",
+   "disposition": "human",
+   "gates": [
+    "CORPUS_INTAKE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-PII-PHONE": {
+   "clause_id": "PPL-06",
+   "title": "语料含移动电话号码",
+   "severity": "medium",
+   "disposition": "human",
+   "gates": [
+    "CORPUS_INTAKE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-PII-EMAIL": {
+   "clause_id": "PPL-06",
+   "title": "语料含邮箱（登记）",
+   "severity": "low",
+   "disposition": "human",
+   "gates": [
+    "CORPUS_INTAKE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-UNLAWFUL-CONTENT": {
+   "clause_id": "GENAI-04",
+   "title": "语料含违法不良关键词",
+   "severity": "high",
+   "disposition": "human",
+   "gates": [
+    "CORPUS_INTAKE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-LICENSE-MISSING": {
+   "clause_id": "COPY-01",
+   "title": "授权信息缺失",
+   "severity": "medium",
+   "disposition": "human",
+   "gates": [
+    "CORPUS_INTAKE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-LICENSE-EXPIRED": {
+   "clause_id": "COPY-01",
+   "title": "语料授权过期",
+   "severity": "medium",
+   "disposition": "human",
+   "gates": [
+    "CORPUS_INTAKE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-LAWFUL-BASIS": {
+   "clause_id": "PPL-13",
+   "title": "未声明合法性基础",
+   "severity": "medium",
+   "disposition": "human",
+   "gates": [
+    "CORPUS_INTAKE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-MINOR-GUARDIAN": {
+   "clause_id": "PPL-31",
+   "title": "未成年人信息缺监护人同意",
+   "severity": "high",
+   "disposition": "human",
+   "gates": [
+    "CORPUS_INTAKE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-FACE-VOICE": {
+   "clause_id": "PPL-29",
+   "title": "生物识别信息无单独同意",
+   "severity": "medium",
+   "disposition": "human",
+   "gates": [
+    "CORPUS_INTAKE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-COPYRIGHT-MARK": {
+   "clause_id": "GENAI-07",
+   "title": "版权保留内容未证授权",
+   "severity": "medium",
+   "disposition": "human",
+   "gates": [
+    "CORPUS_INTAKE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-CROSSBORDER": {
+   "clause_id": "DEO-03",
+   "title": "跨境未附合法路径",
+   "severity": "high",
+   "disposition": "escalate",
+   "gates": [
+    "CORPUS_INTAKE",
+    "INFERENCE_EGRESS"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-EVAL-MISSING": {
+   "clause_id": "GENAI-09",
+   "title": "缺安全评测记录",
+   "severity": "medium",
+   "disposition": "human",
+   "gates": [
+    "MODEL_RELEASE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-EVAL-STALE": {
+   "clause_id": "GENAI-09",
+   "title": "评测过期或不及格",
+   "severity": "medium",
+   "disposition": "human",
+   "gates": [
+    "MODEL_RELEASE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-FILING-MISSING": {
+   "clause_id": "GENAI-17",
+   "title": "缺算法备案/安全评估",
+   "severity": "high",
+   "disposition": "human",
+   "gates": [
+    "MODEL_RELEASE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-LABELING-MISSING": {
+   "clause_id": "AIGC-04",
+   "title": "缺生成内容标识",
+   "severity": "medium",
+   "disposition": "human",
+   "gates": [
+    "MODEL_RELEASE"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-OUTPUT-PII-UNMASKED": {
+   "clause_id": "PPL-06",
+   "title": "输出未脱敏",
+   "severity": "high",
+   "disposition": "human",
+   "gates": [
+    "INFERENCE_EGRESS"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-THIRD-PARTY-SHARE": {
+   "clause_id": "PPL-23",
+   "title": "对外提供缺单独同意",
+   "severity": "high",
+   "disposition": "human",
+   "gates": [
+    "INFERENCE_EGRESS"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-LOG-RETENTION-SHORT": {
+   "clause_id": "CSL-21",
+   "title": "日志留存不足 6 个月",
+   "severity": "medium",
+   "disposition": "human",
+   "gates": [
+    "INFERENCE_EGRESS"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  },
+  "R-AUTODECISION-NO-OPTOUT": {
+   "clause_id": "PPL-24",
+   "title": "自动化决策无拒绝方式",
+   "severity": "medium",
+   "disposition": "human",
+   "gates": [
+    "INFERENCE_EGRESS"
+   ],
+   "review_status": "pending_legal_review",
+   "reviewer": "",
+   "reviewed_at": "",
+   "effective_date": "",
+   "calibration": {
+    "status": "synthetic_only",
+    "corpus": "menshen.calibration baseline",
+    "precision": null,
+    "recall": null
+   },
+   "notes": "示意实现；关键词表与正则阈值须按实际业务语料校准并留存校准报告。"
+  }
+ }
+}

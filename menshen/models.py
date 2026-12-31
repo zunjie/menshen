@@ -78,6 +78,45 @@ class Submission:
     documents: dict[str, str] = field(default_factory=dict)
 
 
+def submission_to_dict(sub: Submission) -> dict[str, Any]:
+    """送审材料的安全序列化形态（仅用于加密隔离存储，不进入台账/报告）。"""
+    return {
+        "subject_id": sub.subject_id,
+        "subject_name": sub.subject_name,
+        "submitted_by": sub.submitted_by,
+        "samples": list(sub.samples),
+        "metadata": sub.metadata,
+        "documents": dict(sub.documents),
+    }
+
+
+def submission_from_dict(data: Any) -> Submission:
+    """从加密隔离存储恢复送审材料；字段类型非法即拒绝（不信任恢复内容）。"""
+    if not isinstance(data, dict):
+        raise ValueError("送审材料序列化形态必须为对象")
+    for key in ("subject_id", "subject_name", "submitted_by"):
+        value = data.get(key)
+        if not isinstance(value, str):
+            raise ValueError(f"送审材料字段 {key} 必须为字符串")
+    samples = data.get("samples", [])
+    if not isinstance(samples, (list, tuple)) or not all(isinstance(s, str) for s in samples):
+        raise ValueError("送审材料 samples 必须为字符串数组")
+    documents = data.get("documents", {})
+    if not isinstance(documents, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in documents.items()):
+        raise ValueError("送审材料 documents 必须为字符串映射")
+    metadata = data.get("metadata", {})
+    if not isinstance(metadata, dict):
+        raise ValueError("送审材料 metadata 必须为对象")
+    return Submission(
+        subject_id=data["subject_id"],
+        subject_name=data["subject_name"],
+        submitted_by=data["submitted_by"],
+        samples=tuple(samples),
+        metadata=dict(metadata),
+        documents=dict(documents),
+    )
+
+
 @dataclass
 class Evidence:
     """证据元数据。

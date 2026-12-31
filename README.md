@@ -2,7 +2,7 @@
 
 零外部依赖，Python 3.11+ 标准库即可运行。面向 AI 系统与工程环境的安全合规工具集：
 
-- **合规审计**：三道门审批、三级闸口（L1/L2/L3）、证据隔离区、哈希链台账、审批身份签名与快照锚定、Rule of Two 角色边界、供应链锁定与 AIBOM；
+- **合规审计**：三道门审批、三级闸口（L1/L2/L3）、证据隔离区、哈希链台账、Ed25519 审批身份断言与工单校验、加密送审对象存储、外部锚定存证、并发锁与幂等键、Rule of Two 角色边界、规则复核与检测校准、供应链锁定与 AIBOM；
 - **在线防护**：17 条实时规则的双向防火墙、OpenAI 兼容 HTTP 网关（鉴权、限流、fail-closed、管理端点）；
 - **技术审计**：网络 `NET-01~14`、数据 `DATA-01~14`、代码 `CODE-01~14`、日志 `LOG-01~14` 共 56 条确定性规则，统一 6 节报告与哈希链台账留痕。
 
@@ -13,10 +13,10 @@ python -m menshen.demo           # 离线三道门审批演示
 python -m menshen.firewall_demo  # 在线双向防火墙演示
 python -m menshen.gateway_demo   # 真实 HTTP 网关演示（17 条规则端到端）
 python -m menshen.audit_demo     # 网络 / 数据 / 代码 / 日志四类技术审计演示
-python -m unittest discover -s tests -p "test_*.py"   # 防火墙 + 网关 + 四类技术审计单元测试
+python -m unittest discover -s tests -p "test_*.py"   # 合规/防火墙/网关/四类审计/生产化加固单元测试
 ```
 
-`menshen.demo` 产出：`out/menshen.db`（哈希链事件台账 + 案件快照）、`out/reports/*.md`（每案一份审计报告）与 `out/approvals/*.approval.md`（待审批案件的审批视图）。demo 每次重跑会清空 `out/` 下对应产物后重建。
+`menshen.demo` 产出：`out/menshen.db`（哈希链事件台账 + 案件快照）、`out/reports/*.md`（每案一份审计报告）、`out/approvals/*.approval.md`（待审批案件的审批视图）、`out/vault/`（加密送审对象存储与索引）与 `out/anchors/anchors.jsonl`（外部签名锚定记录）；场景 7 模拟进程重启，用新 `Ledger`/`Gatekeeper` 申诉并凭一次性授权从加密存储恢复送审原件。demo 每次重跑会清空 `out/` 下对应产物后重建。
 `menshen.firewall_demo` 产出：`out/firewall/firewall.db`（同一格式哈希链台账，含 `FW_*` 决策事件与 `FW_ESCALATED` 升级事件）、`out/firewall/approvals/*.approval.md`（升级案件的审批视图），每次重跑重建 `out/firewall/`。
 `menshen.gateway_demo` 在 `127.0.0.1` 随机端口启动真实网关（离线演示模型），用 18 个场景触发全部 17 条规则，产出 `out/gateway/gateway.db`（含 `FW_*` 决策事件），每次重跑重建 `out/gateway/`。
 `menshen.audit_demo` 产出：`out/audit/audit.db`（同一格式哈希链台账，含 `NET_/DATA_/CODE_/LOG_AUDIT_FINDING` 与 `*_AUDIT_COMPLETED` 事件）与 `out/audit/reports/*.md|*.json`（每次审计 6 节报告），演示网络安全包（含 Nmap XML 导入）、数据合规包（干净 PASS / 风险 FAIL）、代码 fixture 审计、日志合规包（干净 PASS / 风险 FAIL）共 5 段场景，并在末尾执行 `verify_all()` 校验整链与快照。
@@ -27,7 +27,7 @@ python -m unittest discover -s tests -p "test_*.py"   # 防火墙 + 网关 + 四
 |---|---|---|
 | `models.py` | — | `AuditCase` / `Evidence` / `Finding` / `Approval` 与序列化；证据落库不含 `content`，快照整体脱敏 |
 | `redact.py` | 脱敏 | 统一识别公民身份号码/电话/银行卡/邮箱/密钥凭据，落库与报告前替换为 `[REDACTED:*]` |
-| `vault.py` | 证据隔离区 | 原始样本只存内存，仅提供规则引擎与判官两个只读视图；不落库、不进快照 |
+| `vault.py` | 证据隔离区 + 加密送审存储 | 隔离区提供规则引擎与判官两个只读临时视图，不落库、不进快照，`purge_case` 释放内存；`SubmissionStore` 以 `MSV1\|nonce\|密文\|tag` 加密落盘送审原件（SHAKE-256 密钥流 + HMAC-SHA256 先加密后认证），`ReadGrant` 一次性/限用途/短时（1~900s）授权读取并校验摘要 |
 | `agents.py` | 角色边界 | 十一个角色（含在线防火墙、在线网关、网络安全审计、数据安全审计、代码安全审计、日志安全审计）的工具/权限声明（Rule of Two）与 `check_separation()` 启动自检 |
 | `inputs.py` | 输入校验 | 送审单 schema 校验（字段类型/长度/取值/数组），校验失败进入 `FAILED` 终态并记 `VALIDATION_ERROR`，不回显原值 |
 | `injection.py` | 注入检测 | 13 组提示注入启发式模式，输出命中模式编号与证据编号（不落原文）；命中即强制 L2 人工 |
@@ -39,8 +39,13 @@ python -m unittest discover -s tests -p "test_*.py"   # 防火墙 + 网关 + 四
 | `roles/collector.py` | 取证员 | 只读拉取样本并写入隔离区，返回含摘要与长度的证据元数据；不判断、不写台账 |
 | `roles/judge.py` | 判官 | 从隔离区取样本组请求（定界符 Spotlighting、单样本 4,000 字符 / 整包 20,000 字符上限）；**强制引用校验**（条款须在 `CLAUSES`、证据编号须存在、`evidence_quote` 须出自引用证据原文）；与规则同条款同证据的判定标已佐证，否则 `needs_corroboration`；无写权限 |
 | `roles/scribe.py` | 书吏 | 只写不改；报告所有动态文本经 `md_cell` 脱敏/折叠/转义/截断，章节集合固定；规则事实与模型意见分栏并加“未核实”标注；审批视图默认折叠模型文本（`<details>`） |
-| `approval.py` | 闸口规则 | 签名身份断言签发/验签、角色矩阵、票数（L2=1、L3=2、申诉重审≥2）、SLA、超时默认保守 |
-| `ledger.py` | 台账 | 追加式事件哈希链 + 案件快照锚定（每案 `CASE_SNAPSHOT` 锚点）；写入前脱敏；`verify_all()` 校验链与全部快照 |
+| `approval.py` | 闸口规则 | `ApprovalAuthority` 持私钥签发 `ApproverIdentity`，`PublicKeyVerifier` 仅持公钥验签（Ed25519，含签发方/算法/key_id/有效期上限/时钟偏差）；角色矩阵、票数（L2=1、L3=2、申诉重审≥2）、SLA、超时默认保守 |
+| `signing.py` | 非对称签名 | 纯标准库 Ed25519（RFC 8032 测试向量已验）+ `KeyStore` 可信公钥集（按 key_id 索引、启用/吊销、拒绝含 seed 条目）+ 私钥文件 0600；CLI `python -m menshen.signing keygen --out <dir>` |
+| `tickets.py` | 工单对接 | `TicketSystem.check_binding` 校验工单存在/状态/案件/主体/角色三方一致；`LocalTicketRegistry`（可严格或 dev 自动登记、禁止改绑）；`HttpTicketClient` 仅 HTTPS（内网可显式 allow_http）、主机白名单、禁止重定向、响应限 64KB、超时上限 30s，任何异常 fail-closed |
+| `ledger.py` | 台账 | 追加式事件哈希链 + 案件快照锚定；写入前脱敏；SQLite authorizer 限制 `cases` 仅 `save_case` 可写、`events` 仅可追加、禁止 DDL；`case_locks` 案件级 TTL 锁、`idempotency` 幂等表（仅存键摘要）、`counters` 原子编号；`verify_all(anchor_store)` 同时报告链/快照/锚点与 legacy 状态；提供 `backfill_anchors` 与 `rebuild_legacy_ledger` 显式迁移 |
+| `anchor.py` | 外部锚定 | `AnchorStore` 将链头（ledger_id/seq/head_hash/event_count）追加到 `anchors.jsonl`，记录哈希链 + Ed25519 签名并 fsync；`verify(ledger)` 可发现整链重算、截断、换库与日志篡改；`export_backup` 导出只读（0444）事件+快照备份；CLI `tools/anchor_ledger.py` |
+| `rules_review.py` + `rules_review.json` | 规则复核 | 21 条规则 / 18 条条款的法务复核台账（`pending_legal_review`/`in_review`/`approved`/`rejected`），`approved` 须填复核人/日期/生效日；`production_readiness()` / `Gatekeeper(require_production_ready=True)` 未通过拒绝启动；规则备注与 `CASE_GRADED` 事件标注待复核数量 |
+| `calibration.py` + `detection_config.json` | 检测校准 | `DetectionConfig` 集中关键词表、阈值与 PII 正则（`policy.py` 启动时加载）；`build_config` 严格校验；`evaluate` 按类别统计 TP/FP/FN/TN、precision/recall/FPR；`calibrate` 对照目标阈值给出收紧/放宽建议；支持 JSONL 标注语料与 `tools/calibrate_rules.py` |
 | `firewall.py` | 在线防火墙 | 推理请求/响应双向实时拦截：输入 7 条 + 输出 6 条 + 引擎 4 条规则；决策 `ALLOW/FLAG/REDACT/BLOCK`（优先级 BLOCK>REDACT>FLAG>ALLOW）；fail-closed（内部异常、留痕失败均拦截）；决策写同一哈希链台账（事件 `FW_<PHASE>_<ACTION>`，不落原文）；`escalate()` 可升级为推理外发审计案件 |
 | `firewall_demo.py` | 防火墙演示 | 10 个场景：放行、注入拦截、输入脱敏、Base64/URL 编码规避、不可见字符、输出脱敏、canary 泄露、内部资料标记、限流、升级审计案件 |
 | `gateway.py` | 在线网关 | OpenAI 兼容 HTTP 服务（`POST /v1/chat/completions`）：API Key 鉴权、请求 schema 校验、输入/输出双向防火墙、上游转发（离线回显或 `HttpUpstreamBackend`）、fail-closed；`/healthz`、`/admin/stats`、`/admin/ledger/verify`、`/metrics`；17 条规则经真实 HTTP 链路落地，响应带 `X-Menshen-*` 决策头与 `menshen` 摘要 |
@@ -51,9 +56,12 @@ python -m unittest discover -s tests -p "test_*.py"   # 防火墙 + 网关 + 四
 | `codeaudit.py` | 代码安全审计 | 14 条确定性规则（CODE-01~14）静态审计源码与配置：硬编码凭据、命令注入、SQL 注入、不安全反序列化、弱加密、关闭 TLS 校验、路径穿越、模板注入、调试配置、日志泄露、弱随机、依赖未固定、静默吞异常、动态导入；Python 用 AST，其余语言用行级规则，不执行目标代码、不跟随符号链接 |
 | `logaudit.py` | 日志安全审计 | 14 条确定性规则（LOG-01~14）审计日志源配置、告警策略与日志样本：采集未启用、关键日志覆盖、留存不足、完整性保护、传输/存储加密、访问控制、NTP 时间同步、样本敏感信息（仅计数）、日志注入/控制字符、关键审计字段、告警未启用、调试级别、管理操作留痕与日志清除/停采集事件 |
 | `audit_demo.py` | 技术审计演示 | 5 段场景：网络配置包（FAIL，14 规则全执行）、Nmap XML 导入（标待核实）、数据干净包（PASS）与风险包（FAIL）、临时目录代码 fixture（14 规则）、日志干净包（PASS）与风险包（FAIL，14 规则），断言报告与台账不含凭据/样本原值，末尾 `verify_all()` 校验链与快照 |
-| `gatekeeper.py` | 门神主控 | 接件校验、取证、注入检测、双轨检测、定级、分流、审批、超时、申诉、结案；顶层异常兜底为 `FAILED`；启动校验 provider 与角色边界；调用判官前做预算/限流预检 |
-| `demo.py` | 演示 | 6 个场景跑通三道门与三级闸口 |
+| `gatekeeper.py` | 门神主控 | 接件校验、取证、注入检测、双轨检测、定级、分流、审批、超时、申诉、结案；顶层异常兜底为 `FAILED`；启动校验 provider/角色边界/生产门禁；调用判官前做预算/限流预检；送审原件加密入库、跨进程恢复（一次性授权）、案件锁、幂等键（`submit/run/approve/reject/appeal`）、结案释放内存与自动锚定 |
+| `demo.py` | 演示 | 7 个场景跑通三道门与三级闸口，含模拟进程重启后从加密存储恢复送审材料并完成申诉 |
 | `../tools/supply_chain.py` | 供应链工具 | `pin` 重建锁定文件与 AIBOM；`verify` 校验供应链完整性 |
+| `../tools/migrate_ledger.py` | 历史库迁移 | `check --db` 只读检查（退出码 0 健康 / 1 需迁移或有篡改）；`backfill --db --confirm` 回填锚点；`rebuild --db --dest --confirm` 校验原链后重建新库 |
+| `../tools/anchor_ledger.py` | 外部锚定工具 | 转发 `menshen.anchor` CLI：`keygen / anchor / verify / export` |
+| `../tools/calibrate_rules.py` | 检测校准工具 | 用基线语料或 `--corpus labels.jsonl` 评估配置，输出 `--report out.json`；未达目标退出码 1 |
 
 ## 状态流转
 
@@ -69,7 +77,7 @@ CLOSED（被驳回）→ APPEALED → 重走流程，强制 L2 人工复核
 
 ## 审批身份与快照完整性（R-MS-01 / R-MS-03 整改）
 
-- **审批人必须持签名身份断言**：`ApprovalAuthority.issue(subject, role, ticket_id, case_id, display_name)` 签发与单案绑定的 `ApproverIdentity`（含 subject/role/工单/intent_id=case_id/有效期/nonce + HMAC-SHA256 签名）；`gk.approve(case_id, identity, comment)` / `gk.reject(...)` 拒绝自由文本姓名。
+- **审批人必须持签名身份断言**：`ApprovalAuthority.issue(subject, role, ticket_id, case_id, display_name)` 签发与单案绑定的 `ApproverIdentity`（含 subject/role/工单/intent_id=case_id/有效期/nonce/issuer/key_id/alg + Ed25519 签名）；`gk.approve(case_id, identity, comment)` / `gk.reject(...)` 拒绝自由文本姓名。验签方（`PublicKeyVerifier`）只需 `trusted_keys.json` 公钥集，不持有私钥。
 - **校验项**：验签、有效期、意图绑定（跨案复用被拒）、工单非空、角色矩阵（L2：`compliance_reviewer`/`security_lead`；L3：另含 `dpo`，且两名审批人须不同主体、不同角色、至少一名 `security_lead`）、送审人回避、原审审批人回避申诉重审、同一主体不可重复投票。
 - **申诉重审**：申诉后至少 2 票，且原审批人写入 `recused_approvers` 强制回避。
 - **快照锚定**：每次保存案件时在同一事件链追加 `CASE_SNAPSHOT`（含 `data_sha256` 与 status/level/decision）；`verify_case_snapshot(case_id)` 比对锚点，`load_case()` / `all_cases()` 默认校验，失败抛 `IntegrityError` 并拒绝返回被篡改快照。
@@ -95,7 +103,7 @@ ledger.verify_all()   # {"chain_ok": True, "snapshots_ok": True, ...}
 - **规则与判官只读视图**：`policy.run_rules(case, vault)` 通过 `vault.rule_view(case)` 拿临时只读副本；`build_request(case, vault)` 通过 `vault.judge_items(case)` 只取 `sample_text`。主控（写台账/写报告）不读取也不持有原文。
 - **快照与事件脱敏**：`case_to_dict()` 丢弃证据原文并递归 `redact.sanitize()`；`Ledger.append()` 对事件载荷同样清洗；`Scribe` 写报告前再次 `redact_text()`。原始证件号/电话/银行卡/邮箱/凭据不会出现在 `cases`、`events` 与报告中（见 `redact.py`）。
 - **Rule of Two 自检**：`agents.AGENTS` 声明十一个角色（主控/取证/判官/书吏/审批人/防火墙/网关/网络安全审计/数据安全审计/代码安全审计/日志安全审计）的权限三要素；`agents.check_separation()` 在 `Gatekeeper.__init__` 中执行，任何角色同时具备“不可信输入 + 敏感访问 + 状态变更”、敏感角色无独立身份或缺少 `agent_id` 时拒绝启动。策略快照见 `security_assessment/artifacts/policy.json`。
-- 注意：隔离区仅驻留内存，进程重启后申诉重审依赖送审材料仍在 `_submissions`（见“已知边界”）。
+- **跨进程恢复**：结案时释放内存送审批次；进程重启后申诉/重审由 `Gatekeeper` 向 `SubmissionStore` 申请一次性短时读取授权（`purpose=appeal/reaudit`，默认 300s、上限 900s），校验对象密文/摘要后恢复内存，再按正常流程处理；对象缺失或授权失败则 fail-closed 记 `SUBMISSION_RESTORE_FAILED` 并转 `SUBMISSION_UNAVAILABLE`。
 
 ## 供应链锁定与 AIBOM（R-MS-11 整改）
 
@@ -333,14 +341,85 @@ gk.run(case, provider=StubJudgeProvider(simulate_timeout=True))
 否则会被 `roles/judge.validate_findings` 丢弃并转人工。接入后须执行
 `python tools/supply_chain.py pin` 将新 provider 纳入白名单并重跑红队回归。主控代码无需改动。
 
+## 生产化加固（六项边界收敛）
+
+### 1. 非对称签名与工单对接
+
+- 审批身份断言由本地 HMAC 改为 **Ed25519**（RFC 8032，纯标准库实现，已用 §7.1 测试向量校验）。签发方 `ApprovalAuthority` 持私钥，验签方 `PublicKeyVerifier` / `Gatekeeper(..., verifier=...)` 只持可信公钥集。
+- `KeyStore` 按 `key_id` 索引公钥，带 `status`（启用/吊销）、`issuer`、`expires_at`；拒绝含 `seed`/私钥字段、`key_id` 与公钥不符、未知或吊销密钥；私钥落盘权限 0600。
+- 工单绑定：`TicketSystem.check_binding(ticket_id, case_id, subject, role)` 要求工单存在、状态允许（open/approved；closed/revoked 拒绝）、案件/主体/角色三方一致，禁止改绑。
+  - `LocalTicketRegistry(auto_register=False)` 为严格本地登记簿（未开单即拒）；`auto_register=True` 仅供演示。
+  - `HttpTicketClient(base_url, token, allowed_hosts=...)` 仅 HTTPS（内网可显式 `allow_http=True`）、base_url 不得内嵌凭据、主机白名单、禁止重定向、响应 ≤64KB、超时上限 30s；非 200、字段缺失、工单号不一致、网络异常一律 fail-closed。
+- `ApprovalAuthority` 默认（无参）为演示模式（进程内缓存密钥 + 自动登记工单，`dev_mode=True`）；生产需传入 `private_key`/`key_path`（建议 KMS/HSM）与 `HttpTicketClient` 或严格登记簿，并把 `export_public_keys()` 产出的 `trusted_keys.json` 交给验签方。
+
+```python
+from menshen import ApprovalAuthority, Gatekeeper, KeyStore, Ledger, PublicKeyVerifier, StubJudgeProvider
+
+issuer = ApprovalAuthority(ticket_system=http_ticket_client)      # 持私钥，生产由 SSO/工单系统签发
+verifier = PublicKeyVerifier(KeyStore.load("trusted_keys.json"), ticket_system=http_ticket_client)
+gk = Gatekeeper(Ledger("out/menshen.db"), StubJudgeProvider(), "out", verifier=verifier)  # gk.authority 为 None
+```
+
+### 2. 送审材料加密对象存储与短时恢复
+
+- `SubmissionStore(root, key=None, key_path=None)`：对象文件 `<root>/objects/<obj-id>.bin`，格式 `MSV1 | nonce(16) | 密文 | tag(32)`；加密为 SHAKE-256 密钥流异或，认证为 HMAC-SHA256（AAD 绑定 object_id/case_id/key_id，先加密后认证）。索引 `<root>/index.db` 只存摘要（`plaintext_sha256`/`ciphertext_sha256`）与元数据，不存原文。
+- 主密钥来源优先级：显式 `key` → 环境变量 `MENSHEN_VAULT_KEY`（64 位十六进制）→ `key_path` / `<root>/keys/master.key`（首次自动生成，权限 0600）。
+- 读取必须持 `ReadGrant`：`issue_grant(case_id, actor=..., purpose="appeal|reaudit|run|audit", ttl_seconds=300, object_id=None)`，TTL 范围 1~900s；`get(grant)` 在同一事务内校验绑定/未使用/未过期并原子标记已用，再验 HMAC 与密文/明文摘要，任何不符抛 `VaultAccessError`（fail-closed）。
+- 主控事件：`SUBMISSION_STORED`（object_id/明文与密文摘要/字节数/key_id/alg）、`SUBMISSION_RESTORED`（purpose/object_id/明文摘要/grant_id/ttl/expires_at）、`SUBMISSION_RESTORE_FAILED`、`SUBMISSION_UNAVAILABLE`、`SUBMISSION_STORE_FAILED`。结案后 `_submissions` 释放，进程重启由 `_restore_submission()` 按需恢复。
+
+### 3. 外部锚定与台账写权限
+
+- `AnchorStore(directory, private_key=..., public_keys=...)` 将链头记录追加到 `anchors.jsonl`：`{anchor_id, ledger_id, seq, head_hash, event_count, created_at, signer_key_id, prev_record_hash, record_hash, signature}`，记录间哈希成链、Ed25519 签名并 fsync。
+- `verify(ledger)` 逐条比对库内事件哈希：整链重算、截断、换库（ledger_id 不符）、日志记录被篡改或删除均可发现；`Gatekeeper` 结案后自动 `anchor()` 并记 `CHAIN_ANCHORED`（失败记 `CHAIN_ANCHOR_FAILED` 并加备注）。
+- `verify_all(anchor_store)` 返回 `chain_ok/snapshots_ok/cases_checked/tampered_cases/unanchored_cases/legacy_db/needs_migration/anchors_ok/anchor_check`。
+- `export_backup(ledger, path)` 导出事件+案件快照 JSON（权限 0444），用于异地只读备份。CLI：
+
+```bash
+python tools/anchor_ledger.py keygen --out keys/
+python tools/anchor_ledger.py anchor --ledger out/menshen.db --store out/anchors --key keys/anchor_private.json
+python tools/anchor_ledger.py verify --ledger out/menshen.db --store out/anchors --keys keys/trusted_keys.json
+python tools/anchor_ledger.py export --ledger out/menshen.db --out backup/menshen-ledger.json
+```
+
+- 台账连接级 SQLite authorizer：`cases` 仅 `save_case` 受控窗口可写（其他代码路径直写被拒），`events` 仅允许 INSERT，禁止 DROP/ALTER/ATTACH；外部工具绕过 authorizer 直改时，仍由哈希链 + 快照 + 外部锚点发现。
+
+### 4. 并发锁与幂等键
+
+- `case_locks` 表提供跨进程案件级互斥锁（`acquire_case_lock(case_id, owner, ttl_seconds=30)`，TTL 0~600s，过期可接管；冲突抛 `ConcurrencyError`），`Gatekeeper` 的 `run/approve/reject/appeal/tick_timeouts` 均持锁执行，锁冲突抛 `GatekeeperError("正在被其他操作处理")` 且不改状态；同线程嵌套持锁可重入。
+- `idempotency` 表记录键的 sha256 摘要（不存原值）、操作、主体、请求指纹与结果：同键同请求重放返回原结果并记 `IDEMPOTENT_REPLAY`；同键但主体/操作/请求不同抛 `IdempotencyError`（主控转换为 `GatekeeperError`）。`submit/run/approve/reject/appeal` 均支持 `idempotency_key` 关键字参数，键长上限 200 字符。
+- `next_case_id(prefix)` 通过 `counters` + 冲突跳过在事务内原子编号；无幂等键时仍受“同一审批人不可重复投票”兜底。
+
+### 5. 历史库识别与显式迁移
+
+- 旧库（`schema_version < 2` 或案件缺 `CASE_SNAPSHOT`）在 `verify_all()` 中标记 `legacy_db=True`，缺锚点案件计入 `unanchored_cases`；新库篡改计入 `tampered_cases`。
+- `ledger.legacy_status()` 只读检查；`ledger.backfill_anchors(actor="migration")` 为缺锚案件追加 `CASE_SNAPSHOT{migrated:True}` 与 `LEGACY_ANCHOR_BACKFILL` 事件并升级版本（幂等）；`rebuild_legacy_ledger(src, dest)` 校验原链后按序重放事件、逐条核对重算哈希与原哈希一致，重建案件与锚点并写 `LEGACY_LEDGER_REBUILT` 事件，临时文件原子替换，失败不留半成品。
+
+```bash
+python tools/migrate_ledger.py check   --db out/menshen.db
+python tools/migrate_ledger.py backfill --db out/menshen.db --confirm
+python tools/migrate_ledger.py rebuild  --db out/menshen.db --dest out/menshen.rebuilt.db --confirm
+```
+
+### 6. 规则复核与检测校准
+
+- `menshen/rules_review.json` 登记 21 条规则 / 18 条条款的法务复核状态（默认全部 `pending_legal_review`）；`approved` 必须填写复核人、复核日期与生效日期（YYYY-MM-DD），规则引用的条款须存在。
+- `rules_review.production_readiness()` 汇总规则/条款待复核数量与检测配置校准状态；`Gatekeeper(..., require_production_ready=True)` 未通过即抛 `GatekeeperError("生产门禁未通过：…")` 拒绝启动。默认运行时也会在案件备注与 `CASE_GRADED` 事件标注 `rules_review_pending`/`clauses_review_pending`/`production_ready`，明确“规则库为示意实现，不构成正式合规结论”。
+- `menshen/detection_config.json` 集中 `unlawful_keywords`、`copyright_markers`、`thresholds`（评估时效/留存天数/最低安全分）与 `pii_patterns`；`policy.py` 启动时从配置加载（缺失回退内置基线）。
+- `calibration.py` 对标注语料按类别统计 TP/FP/FN/TN、precision/recall/FPR，并与目标阈值比对给出收紧/放宽建议；内置 14 条合成基线探针，支持 `--corpus labels.jsonl` 真实语料与 `--config` 指定配置：
+
+```bash
+python tools/calibrate_rules.py
+python tools/calibrate_rules.py --corpus labels.jsonl --report out/calibration.json
+```
+
 ## 骨架已知边界（上线前待补）
 
-- 送审材料 `Submission` 与原文隔离区都只在内存：进程重启后申诉/重审需从受控存储恢复送审原件（建议加密对象存储 + 短时按需读取）；
-- 审批身份断言目前用本地 HMAC 签发/验签模拟 SSO + 工单系统，生产须替换为非对称签名/SSO 公钥验签，并把工单号与真实工单系统对接；
-- 快照锚点在库内事件链中；防整链重算须将 `ledger.chain_head()` 定期外存异地只读备份或签名存证，并限制 `cases` 表写权限；
-- 无并发锁与幂等键，`approve` 靠“同一审批人不可重复投票”与签名断言有效期兜底；
-- 历史库（修复前生成、无 `CASE_SNAPSHOT` 锚点）会被 `verify_all()` 判为未锚定，需要重建或显式迁移；
-- 规则集已扩到 21 条规则 / 18 条条款，均为示意实现，条号与表述须经法务复核后再上线；关键词表与正则阈值需按实际业务校准；
+- 非对称签名与工单对接已落地，但默认 `ApprovalAuthority()` 仍使用进程内演示密钥与自动登记工单（`dev_mode=True`）；生产必须显式提供 KMS/HSM 托管的私钥与 `HttpTicketClient`/严格登记簿，并分发 `trusted_keys.json`。`HttpTicketClient` 目前为单次单向查询（无 webhook 撤销推送、无批量校验与缓存），票决时复检工单状态，工单系统不可用时 fail-closed；
+- 送审材料已加密落盘并支持短时一次性授权恢复，但采用主密钥直接派生加密/认证密钥（非信封加密/KMS 托管），尚无密钥轮换与历史对象重加密流程；对象存储为本地文件系统目录（未接 S3/对象锁/WORM），授权与索引为本地 SQLite；`ReadGrant` 仅保证单次/用途/案件绑定，不防持有主密钥者的离线解密；
+- 外部锚定已实现签名存证与备份导出，但 `AnchorStore` 目录仍是本地单点，需由运维定期把 `anchors.jsonl` 与 `export_backup` 产物同步到异地只读/WORM 存储；锚点记录未接第三方时间戳（TSA）或公开存证链；`cases` 写保护为连接级 SQLite authorizer（进程内生效），跨进程保护仍依赖数据库文件权限、备份与外部锚点校验；
+- 并发锁与幂等键已落地，但锁 TTL 固定（30s）且长耗时操作需自行续约或拆小事务；幂等记录当前无清理/归档策略，长期运行需按保留期归档；幂等键由调用方生成，调用方未传键时仍依赖业务唯一性与人工复核；
+- 历史库需显式运行 `tools/migrate_ledger.py`（`check`/`backfill`/`rebuild`）；`backfill` 只能证明“迁移时刻 cases 行与锚点一致”，不能追溯迁移前是否被篡改；`rebuild` 校验原事件链可重算一致，但不对原案件行数据真实性背书，迁移前应保留原库只读副本并双人复核；
+- 规则复核台账默认 21 条规则 / 18 条条款全部 `pending_legal_review`，生产门禁（`require_production_ready=True`）在法务复核与检测校准完成前会拒绝启动；内置检测校准语料仅 14 条合成探针，真实业务需按 `tools/calibrate_rules.py` 用标注语料校准关键词表/正则/阈值并留档，`detection_config.json` 的 `calibrated` 状态由变更流程人工维护；
 - 供应链锁定的签名密钥目前为开发占位（环境变量 `MENSHEN_PROVIDER_LOCK_KEY` 可覆盖），生产须改用 KMS/HSM 托管；锁定与 AIBOM 未接入 CI，需在流水线强制执行 `tools/supply_chain.py verify`；
 - 证据原文/脱敏采用“落库前清洗 + 报告前再清洗”，尚未实现按角色的短时解密取证通道；
 - 判官送审截断仅保留每个样本前 4,000 字符（整包 20,000），尾部语义风险由规则层全量检查与人工复核兜底，生产建议改为多窗口抽样送审；

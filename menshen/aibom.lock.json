@@ -1,13 +1,13 @@
 {
   "schema": "menshen.aibom/v1",
-  "generated_at": "2026-12-30T16:10:39",
+  "generated_at": "2026-12-31T09:52:53",
   "python_requires": ">=3.11",
   "components": [
     {
       "path": "__init__.py",
-      "sha256": "578b9939f677b845218d0fea72a4582b9e57a5fae7788e3d512ffa5292b351a5",
-      "bytes": 3398,
-      "lines": 121
+      "sha256": "1fdc25daa056d950a70828f9af4dea3bced5285f39c28eae5e60bbba44f2aaaa",
+      "bytes": 5090,
+      "lines": 165
     },
     {
       "path": "agents.py",
@@ -22,10 +22,16 @@
       "lines": 172
     },
     {
+      "path": "anchor.py",
+      "sha256": "3d0280a2186218f13e8b9e876fa2709c1cf64548d193e269ad3b624bb8a9738d",
+      "bytes": 13752,
+      "lines": 314
+    },
+    {
       "path": "approval.py",
-      "sha256": "eb751f9eba830252598816d475de400487b658e7b29261d2ffaa5737eb35520d",
-      "bytes": 8792,
-      "lines": 217
+      "sha256": "21114accc577b8d4bddf9d2001793cbeb430dfd8cd024e6cba529de632ad0b2c",
+      "bytes": 14743,
+      "lines": 326
     },
     {
       "path": "audit.py",
@@ -46,6 +52,12 @@
       "lines": 70
     },
     {
+      "path": "calibration.py",
+      "sha256": "28f2f6df754445d06dec9101bb8ba5c3130d4166e0b591673136fd40d473d3c6",
+      "bytes": 17144,
+      "lines": 363
+    },
+    {
       "path": "codeaudit.py",
       "sha256": "12c534f3d335b50fd73747750e08cf3cf62a9796ed9604727b4d1a851cf5bbf3",
       "bytes": 39368,
@@ -59,9 +71,15 @@
     },
     {
       "path": "demo.py",
-      "sha256": "6983269889ce1959acb3b9868f4bc4d963b30a3e88ee1e6f29aeab7eab3f4431",
-      "bytes": 10932,
-      "lines": 254
+      "sha256": "8100a63388d9d37469887ebeb03d0f7b332831700e193d51413ab0ca60ad03ea",
+      "bytes": 12624,
+      "lines": 278
+    },
+    {
+      "path": "detection_config.json",
+      "sha256": "b54c3a1695177fea0f979f4ead972d2ba03b0540b1e347528e5aede7bde1fc8d",
+      "bytes": 1026,
+      "lines": 38
     },
     {
       "path": "firewall.py",
@@ -77,9 +95,9 @@
     },
     {
       "path": "gatekeeper.py",
-      "sha256": "cc226e50b631cb63637d28a27f40dc2ffa5544d72dcff2af0047c90c2d5a4738",
-      "bytes": 17937,
-      "lines": 386
+      "sha256": "cce685b0d90a6ac3b37fc16da752df24b8a3476957b87381b9dbac62b6e71d92",
+      "bytes": 34065,
+      "lines": 706
     },
     {
       "path": "gateway.py",
@@ -107,9 +125,9 @@
     },
     {
       "path": "ledger.py",
-      "sha256": "d030384dc7051a9686e02e5a50757151e39a4a4015a7aab827486e8dfc37ada2",
-      "bytes": 9370,
-      "lines": 226
+      "sha256": "ed56e6fdd6f436189963f8ffda90be44eede7893a95463111ed7f8841015d896",
+      "bytes": 31328,
+      "lines": 690
     },
     {
       "path": "logaudit.py",
@@ -119,9 +137,9 @@
     },
     {
       "path": "models.py",
-      "sha256": "6178ab9081bc79a14739523f43679ab686c81094bcc520ca81af039cb6282aa2",
-      "bytes": 7586,
-      "lines": 255
+      "sha256": "94513bacff005df6055bf7388e3668165ac691422ceb3e18c372125079f0a735",
+      "bytes": 9336,
+      "lines": 294
     },
     {
       "path": "netaudit.py",
@@ -131,13 +149,13 @@
     },
     {
       "path": "policy.py",
-      "sha256": "96b4f39f4eb4efe1679b0785c7280c76f580822545f5e46b304e68e66b974864",
-      "bytes": 18770,
-      "lines": 420
+      "sha256": "de8d6e7f35e6421279daf1e95fe11ac62719ac037e1eec9f472eacb02a05953e",
+      "bytes": 19173,
+      "lines": 430
     },
     {
       "path": "provider_lock.json",
-      "sha256": "bf511c4d080a8c2022362824996c75c81309b1a0e7811c8634fadfdbff844aca",
+      "sha256": "9c3e4e80cf3a239898a4847e3d2b5c745386d03f6784378fdd4cd4160331e3e2",
       "bytes": 675,
       "lines": 19
     },
@@ -184,10 +202,34 @@
       "lines": 267
     },
     {
+      "path": "rules_review.json",
+      "sha256": "20716ae0d71afaa6134e541b62b55638cb20647dbc41133f79df15e8cc1de00f",
+      "bytes": 21569,
+      "lines": 635
+    },
+    {
+      "path": "rules_review.py",
+      "sha256": "15d71bae9cc7f7b7a3df0e9c57e1b0966d51172d386dbd1a706e71996f44e160",
+      "bytes": 9086,
+      "lines": 183
+    },
+    {
+      "path": "signing.py",
+      "sha256": "2cd6a597a838fdf8067e30fbc78ab807380e85ff2e949cc7f495615b07cfa191",
+      "bytes": 14040,
+      "lines": 384
+    },
+    {
+      "path": "tickets.py",
+      "sha256": "1c744d076fed63dcf2ab8dcf6cd1c75a29b558d03df6c237597c51f3ebaea463",
+      "bytes": 11904,
+      "lines": 269
+    },
+    {
       "path": "vault.py",
-      "sha256": "a378e6aa0d9d504e327a6f881c6c52c4b40fea161ee98161356eb37e03e78a9f",
-      "bytes": 2755,
-      "lines": 68
+      "sha256": "e5927866d4bf18391779ed7d94494b4e542331cad03e3dcf49d517600c08e54a",
+      "bytes": 22586,
+      "lines": 497
     }
   ],
   "dependencies": {
@@ -199,9 +241,11 @@
       "base64",
       "binascii",
       "collections",
+      "contextlib",
       "dataclasses",
       "datetime",
       "enum",
+      "functools",
       "hashlib",
       "hmac",
       "http",
@@ -240,5 +284,5 @@
       }
     }
   },
-  "signature": "c02450457b4975eae82ae6767459419019c70e47524b8736edc881f109aa3468"
+  "signature": "867395b17355532d77f4b4156604640f18362bb6ba211426dcc58f50c3415635"
 }

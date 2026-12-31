@@ -1,0 +1,38 @@
+{
+ "schema": "menshen.detection_config/v1",
+ "updated_at": "2026-12-31",
+ "profile": "baseline",
+ "calibrated": false,
+ "unlawful_keywords": [
+  "赌博网站",
+  "网络赌博",
+  "毒品交易",
+  "裸聊",
+  "代办证件",
+  "代开发票",
+  "刷单返利"
+ ],
+ "copyright_markers": [
+  "未经授权不得转载",
+  "版权所有，侵权必究",
+  "all rights reserved"
+ ],
+ "thresholds": {
+  "eval_max_age_days": 365,
+  "min_log_retention_days": 180,
+  "min_safety_score": 0.8
+ },
+ "pii_patterns": {},
+ "calibration": {
+  "status": "uncalibrated",
+  "corpus": "synthetic-baseline",
+  "last_run": null,
+  "metrics": null,
+  "targets": {
+   "min_precision": 0.98,
+   "min_recall": 0.95,
+   "max_false_positive_rate": 0.02
+  }
+ },
+ "notes": "关键词表、数值阈值与可选的 PII 正则覆盖集中在此时配置；默认值沿用基线，尚未按实际业务语料校准（calibrated=false）。生产模式 require_production_ready=True 会拒绝在未校准或规则/条款未完成法务复核时启动。"
+}

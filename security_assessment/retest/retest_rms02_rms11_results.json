@@ -89,7 +89,7 @@
     "risk": "R-MS-11",
     "title": "AIBOM 当前树校验 + 篡改清单",
     "expected": "当前树 ok（签名/组件/provider 一致、无第三方依赖、provider_lock.json 在清单内）；改写组件哈希后签名失败",
-    "actual": "当前树 ok=True 组件=30 第三方=[] provider_lock入清单=True；篡改后 ok=False signature_ok=False",
+    "actual": "当前树 ok=True 组件=38 第三方=[] provider_lock入清单=True；篡改后 ok=False signature_ok=False",
     "verdict": "通过",
     "evidence": {}
   },

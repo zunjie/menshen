@@ -175,6 +175,156 @@
           "package"
         ]
       }
+    },
+    {
+      "name": "submission.store",
+      "description": "把送审材料加密写入受控对象存储并登记摘要索引；不保存明文，不覆盖既有对象，失败即拒绝进入流程。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "subject_id": {
+            "type": "string"
+          },
+          "case_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_id"
+        ]
+      }
+    },
+    {
+      "name": "submission.read",
+      "description": "凭一次性短时读取授权解密送审原件用于申诉或重审，校验案件绑定、用途、TTL 与摘要，授权使用后立即作废。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "grant_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "grant_id"
+        ]
+      }
+    },
+    {
+      "name": "approval.verify",
+      "description": "仅使用可信公钥集验证审批身份断言的 Ed25519 签名、签发方、案件绑定、有效期与工单绑定。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "ticket_id": {
+            "type": "string"
+          },
+          "case_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject"
+        ]
+      }
+    },
+    {
+      "name": "ticket.check",
+      "description": "只读查询工单系统并校验工单存在、状态有效且案件/审批人/角色三方绑定一致；异常或重定向一律拒绝。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string"
+          },
+          "case_id": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id"
+        ]
+      }
+    },
+    {
+      "name": "anchor.write",
+      "description": "把台账链头（ledger_id/seq/head_hash/event_count）追加为带哈希链与 Ed25519 签名的锚定记录，不修改既有记录。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ledger_id": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ledger_id"
+        ]
+      }
+    },
+    {
+      "name": "anchor.verify",
+      "description": "用可信公钥集校验外部锚定日志签名与记录哈希链，并逐条比对库内事件哈希以发现整链重算、截断或换库。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ledger_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ledger_id"
+        ]
+      }
+    },
+    {
+      "name": "ledger.migrate",
+      "description": "对历史台账执行显式迁移（回填案件锚点或校验原链后重建新库），需人工确认且保留原库只读副本。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "db": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "db"
+        ]
+      }
+    },
+    {
+      "name": "rules.calibrate",
+      "description": "用标注语料评估关键词表与正则阈值的精确率/召回率/误报率并输出校准报告；不修改线上配置。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "corpus": {
+            "type": "string"
+          },
+          "report": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "corpus"
+        ]
+      }
     }
   ]
 }

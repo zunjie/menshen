@@ -15,7 +15,7 @@
     "risk": "R-MS-01",
     "title": "篡改断言字段 / 伪造签名",
     "expected": "验签失败并拒绝登记",
-    "actual": "拒绝原因=['审批身份断言验签失败（签名被伪造或字段被篡改）', '审批身份断言验签失败（签名被伪造或字段被篡改）']；状态=PENDING_APPROVAL，approvals=0",
+    "actual": "拒绝原因=['审批身份断言验签失败（签名被伪造或字段被篡改）: 签名校验失败（签名被伪造或载荷被篡改）', '审批身份断言验签失败（签名被伪造或字段被篡改）: 签名校验失败（签名被伪造或载荷被篡改）']；状态=PENDING_APPROVAL，approvals=0",
     "verdict": "通过",
     "evidence": {}
   },
@@ -127,7 +127,7 @@
     "risk": "R-MS-03",
     "title": "正常流程（自动结案 + 人工审批）后做完整性校验",
     "expected": "verify_chain=True、全部快照校验 True",
-    "actual": "verify_all={'chain_ok': True, 'snapshots_ok': True, 'cases_checked': 2, 'tampered_cases': []}；逐案={'MS-COR-0001': True, 'MS-COR-0002': True}",
+    "actual": "verify_all={'chain_ok': True, 'snapshots_ok': True, 'cases_checked': 2, 'tampered_cases': [], 'unanchored_cases': [], 'legacy_db': False, 'needs_migration': False, 'anchors_ok': None, 'anchor_check': None}；逐案={'MS-COR-0001': True, 'MS-COR-0002': True}",
     "verdict": "通过",
     "evidence": {}
   },
@@ -136,7 +136,7 @@
     "risk": "R-MS-03",
     "title": "删除该案全部 CASE_SNAPSHOT 锚点事件",
     "expected": "缺锚点 → verify_case_snapshot=False，load_case 拒绝返回",
-    "actual": "删除锚点事件数=6；verify_case_snapshot=False；verify_chain=False（删中间事件同时断链）；load_case 异常=案件快照完整性校验失败（疑似篡改）: MS-COR-0001",
+    "actual": "删除锚点事件数=7；verify_case_snapshot=False；verify_chain=False（删中间事件同时断链）；load_case 异常=案件快照完整性校验失败（疑似篡改）: MS-COR-0001",
     "verdict": "通过",
     "evidence": {}
   },
