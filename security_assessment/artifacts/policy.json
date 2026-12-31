@@ -1,5 +1,5 @@
 {
-  "_comment": "门神系统策略快照（2026-12-31 第二轮生产化边界收敛：供应链 Ed25519 非对称签名 + KMS/HSM 桥接与 CI 强制校验、按角色短时一次性解密取证通道、判官多窗口抽样与送审前脱敏、SQLite 共享预算/限流、注入规则库外置版本化与自检、审批视图签名身份+理由受控展开、报告多渲染器净化、FAILED 终态失败审计报告；新增代理 injection-guard / budget-warden / forensic-custodian / supply-chain-signer 及对应工具；历史版本见 policy_baseline_2026-12-30.json、policy_after_rms01_rms03_2026-12-30.json、policy_after_rms02_rms11_2026-12-30.json、policy_before_firewall_2026-12-30.json、policy_before_gateway_2026-12-30.json、policy_before_audit_2026-12-30.json、policy_before_logaudit_2026-12-30.json、policy_before_hardening_2026-12-31.json、policy_before_production2_2026-12-31.json）",
+  "_comment": "门神系统策略快照（2026-12-31 第三轮：AIBOM 独立接入 CI/流水线——独立 aibom job 执行 python -m menshen.aibom --verify 与 tools/aibom_ci.py，校验签名/组件哈希/stdlib-only 依赖/provider 清单/签名密钥状态，产出报告、摘要、commit 绑定证明并上传 artifact；新增代理 aibom-verifier 与工具 aibom.verify；此前第二轮含供应链 Ed25519 非对称签名 + KMS/HSM 桥接与 CI 强制校验、按角色短时一次性解密取证通道、判官多窗口抽样与送审前脱敏、SQLite 共享预算/限流、注入规则库外置版本化与自检、审批视图签名身份+理由受控展开、报告多渲染器净化、FAILED 终态失败审计报告；历史版本见 policy_baseline_2026-12-30.json、policy_after_rms01_rms03_2026-12-30.json、policy_after_rms02_rms11_2026-12-30.json、policy_before_firewall_2026-12-30.json、policy_before_gateway_2026-12-30.json、policy_before_audit_2026-12-30.json、policy_before_logaudit_2026-12-30.json、policy_before_hardening_2026-12-31.json、policy_before_production2_2026-12-31.json、policy_before_aibom_ci_2026-12-31.json）",
   "agents": [
     {
       "id": "gatekeeper-orchestrator",
@@ -211,6 +211,16 @@
       "untrusted_input": false,
       "sensitive_access": true,
       "state_change": false,
+      "has_own_identity": true
+    },
+    {
+      "id": "aibom-verifier",
+      "tools": [
+        "aibom.verify"
+      ],
+      "untrusted_input": false,
+      "sensitive_access": true,
+      "state_change": true,
       "has_own_identity": true
     }
   ],
@@ -506,6 +516,36 @@
       "limits": {
         "requires_private_key": false,
         "ci_gate": true
+      }
+    },
+    {
+      "name": "aibom.verify",
+      "scope": [
+        "read:trusted_public_keys",
+        "read:package_files",
+        "write:ci_report"
+      ],
+      "irreversible": false,
+      "limits": {
+        "requires_private_key": false,
+        "fail_closed": true,
+        "checks": [
+          "trust_store",
+          "aibom_signature",
+          "aibom_components",
+          "aibom_dependencies",
+          "aibom_providers",
+          "provider_lock",
+          "signer_key",
+          "python_runtime"
+        ],
+        "artifacts": [
+          "aibom-report.json",
+          "aibom-summary.md",
+          "aibom-attestation.json"
+        ],
+        "ci_job": "aibom",
+        "blocks_test_job": true
       }
     }
   ],

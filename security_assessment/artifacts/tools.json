@@ -436,6 +436,25 @@
         },
         "required": []
       }
+    },
+    {
+      "name": "aibom.verify",
+      "description": "AIBOM 独立流水线门禁：仅凭可信公钥集校验 AIBOM 的 Ed25519 签名、组件哈希、stdlib-only 依赖白名单、provider 清单一致性与签名密钥状态，生成机器可读报告、Markdown 摘要与 commit 绑定证明供 CI 归档；任一失败返回退出码 1 并输出 ::error 注解，无需私钥。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "trust": {
+            "type": "string"
+          },
+          "report": {
+            "type": "string"
+          },
+          "attestation": {
+            "type": "string"
+          }
+        },
+        "required": []
+      }
     }
   ]
 }

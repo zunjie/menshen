@@ -7,6 +7,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -359,7 +360,7 @@ class SupplyChainSigningTests(unittest.TestCase):
         ci_text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         self.assertIn("supply-chain:", ci_text)
         self.assertIn("python tools/supply_chain.py verify", ci_text)
-        self.assertIn("needs: supply-chain", ci_text)
+        self.assertIn("needs: [supply-chain, aibom]", ci_text)
 
         proc = run_tool("supply_chain.py", "verify")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
@@ -372,6 +373,206 @@ class SupplyChainSigningTests(unittest.TestCase):
         bad = run_tool("supply_chain.py", "verify", "--trust", str(ROOT / "does-not-exist-trust.json"))
         self.assertEqual(bad.returncode, 1)
         self.assertFalse(json.loads(bad.stdout)["ok"])
+
+
+class AibomCiTests(unittest.TestCase):
+    """AIBOM 接入 CI / 流水线：独立门禁工具、报告/摘要/证明、漂移与篡改拦截。"""
+
+    def _make_signed_package(self, tmp_path: Path):
+        pkg = tmp_path / "pkg"
+        shutil.copytree(PKG_DIR, pkg, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        key = signing.generate_keypair()
+        signer = supply_chain.LocalSigner(key)
+        trust = signing.KeyStore.from_key(key)
+        trust_path = tmp_path / "trust.json"
+        supply_chain.save_trust(trust, trust_path)
+        provider_lock.pin(pkg / "provider_lock.json", signer=signer)
+        aibom_path = pkg / "aibom.lock.json"
+        aibom.generate(pkg, aibom_path, signer=signer)
+        return pkg, signer, trust, trust_path, aibom_path
+
+    def test_report_summary_and_attestation_on_repository(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            report_path = tmp_path / "aibom-report.json"
+            summary_path = tmp_path / "aibom-summary.md"
+            att_path = tmp_path / "aibom-attestation.json"
+            proc = run_tool(
+                "aibom_ci.py",
+                "--report",
+                str(report_path),
+                "--summary-out",
+                str(summary_path),
+                "--attestation",
+                str(att_path),
+                "--annotations",
+                "--quiet",
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["schema"], "menshen.aibom_ci/v1")
+            self.assertTrue(report["ok"])
+            self.assertEqual(report["errors"], [])
+            self.assertTrue(all(c["ok"] for c in report["checks"]))
+            self.assertTrue(report["aibom"]["signature_ok"])
+            self.assertGreaterEqual(report["aibom"]["components"], 40)
+            self.assertTrue(report["aibom"]["providers_ok"])
+            self.assertEqual(report["aibom"]["dependencies"]["policy"], "stdlib-only")
+            self.assertEqual(report["aibom"]["dependencies"]["third_party"], [])
+            self.assertEqual(report["trust"]["signer_key"]["status"], "active")
+            self.assertNotIn("::error", proc.stdout)
+
+            summary = summary_path.read_text(encoding="utf-8")
+            self.assertIn("AIBOM 校验报告", summary)
+            self.assertIn("通过", summary)
+            self.assertIn("PASS", summary)
+            self.assertIn("stdlib-only", summary)
+            self.assertIn(str(report["aibom"]["components"]), summary)
+
+            att = json.loads(att_path.read_text(encoding="utf-8"))
+            self.assertEqual(att["schema"], "menshen.aibom_attestation/v1")
+            self.assertTrue(att["verified"])
+            self.assertEqual(att["aibom"]["key_id"], report["aibom"]["key_id"])
+            self.assertRegex(att["report_sha256"], r"^[0-9a-f]{64}$")
+
+    def test_drift_tamper_and_third_party_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            pkg, signer, _trust, trust_path, aibom_path = self._make_signed_package(tmp_path)
+            args = [
+                "--package-dir",
+                str(pkg),
+                "--aibom",
+                str(aibom_path),
+                "--provider-lock",
+                str(pkg / "provider_lock.json"),
+                "--trust",
+                str(trust_path),
+            ]
+            report_path = tmp_path / "report.json"
+            proc = run_tool("aibom_ci.py", *args, "--report", str(report_path), "--quiet")
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertTrue(json.loads(report_path.read_text(encoding="utf-8"))["ok"])
+
+            target = pkg / "redact.py"
+            original = target.read_text(encoding="utf-8")
+            target.write_text(original + "\n# drift probe\n", encoding="utf-8")
+            proc = run_tool(
+                "aibom_ci.py",
+                *args,
+                "--report",
+                str(report_path),
+                "--summary-out",
+                str(tmp_path / "drift.md"),
+                "--annotations",
+                "--quiet",
+            )
+            self.assertEqual(proc.returncode, 1)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertFalse(report["ok"])
+            self.assertIn("redact.py", report["aibom"]["changed"])
+            self.assertTrue(any("内容变化" in err for err in report["errors"]))
+            checks = {c["id"]: c for c in report["checks"]}
+            self.assertFalse(checks["aibom_components"]["ok"])
+            self.assertIn("::error title=AIBOM 校验失败::", proc.stdout)
+            self.assertIn("失败", (tmp_path / "drift.md").read_text(encoding="utf-8"))
+
+            target.write_text(original, encoding="utf-8")
+            aibom.generate(pkg, aibom_path, signer=signer)
+            data = json.loads(aibom_path.read_text(encoding="utf-8"))
+            data["generated_at"] = "2000-01-01T00:00:00"
+            aibom_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            proc = run_tool("aibom_ci.py", *args, "--report", str(report_path), "--quiet")
+            self.assertEqual(proc.returncode, 1)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertFalse(report["aibom"]["signature_ok"])
+            self.assertTrue(any("疑似被篡改" in err for err in report["errors"]))
+
+            aibom.generate(pkg, aibom_path, signer=signer)
+            target.write_text(original + "\nimport requests  # probe\n", encoding="utf-8")
+            proc = run_tool("aibom_ci.py", *args, "--report", str(report_path), "--quiet")
+            self.assertEqual(proc.returncode, 1)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertIn("requests", report["aibom"]["dependencies"]["third_party"])
+            self.assertTrue(any("第三方依赖" in err for err in report["errors"]))
+            checks = {c["id"]: c for c in report["checks"]}
+            self.assertFalse(checks["aibom_dependencies"]["ok"])
+
+    def test_revoked_key_and_missing_trust_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            pkg, signer, trust, trust_path, aibom_path = self._make_signed_package(tmp_path)
+            args = [
+                "--package-dir",
+                str(pkg),
+                "--aibom",
+                str(aibom_path),
+                "--provider-lock",
+                str(pkg / "provider_lock.json"),
+            ]
+            trust.revoke(signer.key_id)
+            supply_chain.save_trust(trust, trust_path)
+            report_path = tmp_path / "revoked-report.json"
+            proc = run_tool(
+                "aibom_ci.py",
+                *args,
+                "--trust",
+                str(trust_path),
+                "--report",
+                str(report_path),
+                "--quiet",
+            )
+            self.assertEqual(proc.returncode, 1)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertFalse(report["ok"])
+            self.assertFalse(report["aibom"]["signature_ok"])
+            checks = {c["id"]: c for c in report["checks"]}
+            self.assertFalse(checks["signer_key"]["ok"])
+            self.assertTrue(any("吊销" in err for err in report["errors"]))
+
+            missing_report = tmp_path / "missing-report.json"
+            missing_summary = tmp_path / "missing-summary.md"
+            proc = run_tool(
+                "aibom_ci.py",
+                *args,
+                "--trust",
+                str(tmp_path / "no-such-trust.json"),
+                "--report",
+                str(missing_report),
+                "--summary-out",
+                str(missing_summary),
+                "--quiet",
+            )
+            self.assertEqual(proc.returncode, 1)
+            report = json.loads(missing_report.read_text(encoding="utf-8"))
+            self.assertFalse(report["trust"]["loaded"])
+            self.assertFalse(report["ok"])
+            self.assertTrue(any("信任根不可用" in err for err in report["errors"]))
+            self.assertTrue(missing_summary.exists())
+
+    def test_ci_workflow_runs_aibom_gate_and_uploads_artifacts(self):
+        ci_text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("aibom:", ci_text)
+        self.assertIn("python -m menshen.aibom --verify", ci_text)
+        self.assertIn("python tools/aibom_ci.py", ci_text)
+        self.assertIn("aibom-report.json", ci_text)
+        self.assertIn("aibom-summary.md", ci_text)
+        self.assertIn("aibom-attestation.json", ci_text)
+        self.assertIn("actions/upload-artifact@v4", ci_text)
+        self.assertIn("needs: [supply-chain, aibom]", ci_text)
+        self.assertIn("GITHUB_STEP_SUMMARY", ci_text)
+
+        proc = subprocess.run(
+            [sys.executable, "-m", "menshen.aibom", "--verify"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=120,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        data = json.loads(proc.stdout)
+        self.assertTrue(data["ok"])
 
 
 # ================= 2. 按角色短时解密取证通道 =================

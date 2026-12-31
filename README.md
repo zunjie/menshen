@@ -2,7 +2,7 @@
 
 零外部依赖，Python 3.11+ 标准库即可运行。面向 AI 系统与工程环境的安全合规工具集：
 
-- **合规审计**：三道门审批、三级闸口（L1/L2/L3）、证据隔离区、哈希链台账、Ed25519 审批身份断言与工单校验、加密送审对象存储、外部锚定存证、并发锁与幂等键、Rule of Two 角色边界、规则复核与检测校准、Ed25519 供应链锁定与 AIBOM（KMS/HSM 桥接 + CI 强制校验）、按角色短时解密取证通道、多窗口抽样送审、SQLite 共享预算/限流、版本化注入规则库、受控展开审批视图、多渲染器净化与 FAILED 终态失败报告；
+- **合规审计**：三道门审批、三级闸口（L1/L2/L3）、证据隔离区、哈希链台账、Ed25519 审批身份断言与工单校验、加密送审对象存储、外部锚定存证、并发锁与幂等键、Rule of Two 角色边界、规则复核与检测校准、Ed25519 供应链锁定与 AIBOM（KMS/HSM 桥接 + 独立 CI/流水线门禁、报告与校验证明）、按角色短时解密取证通道、多窗口抽样送审、SQLite 共享预算/限流、版本化注入规则库、受控展开审批视图、多渲染器净化与 FAILED 终态失败报告；
 - **在线防护**：17 条实时规则的双向防火墙、OpenAI 兼容 HTTP 网关（鉴权、限流、fail-closed、管理端点）；
 - **技术审计**：网络 `NET-01~14`、数据 `DATA-01~14`、代码 `CODE-01~14`、日志 `LOG-01~14` 共 56 条确定性规则，统一 6 节报告与哈希链台账留痕。
 
@@ -36,7 +36,7 @@ python -m unittest discover -s tests -p "test_*.py"   # 合规/防火墙/网关/
 | `policy.py` | 规则引擎 + 分级表 | 事实类硬规则（正则、元数据核验）与定级表，**定级不交给模型**；只读隔离区视图执行 |
 | `providers.py` | 模型接入层 | `LLMProvider` 协议（含 `manifest()` 供应链清单）+ 离线 `StubJudgeProvider` |
 | `provider_lock.py` + `provider_lock.json` | 供应链锁定 | provider 白名单、适配器源码哈希、清单与条目 **Ed25519 签名**（整份锁定文件 + 每个条目双重签名）、出口白名单校验；旧版 HMAC 锁定直接拒绝 |
-| `aibom.py` + `aibom.lock.json` | AIBOM | 全包文件 sha256、provider 清单、import 依赖白名单（stdlib-only）与整表 Ed25519 签名；`verify` 报告 `added/removed/changed/third_party` |
+| `aibom.py` + `aibom.lock.json` | AIBOM | 全包文件 sha256、provider 清单、import 依赖白名单（stdlib-only）与整表 Ed25519 签名；`verify` 报告 `added/removed/changed/third_party`；`tools/aibom_ci.py` 在 CI 独立 job 产出报告/摘要/证明并上传 artifact |
 | `supply_chain.py` + `supply_chain_trust.json` | 供应链密钥与信任根 | `Signer` 协议；`LocalSigner`（私钥文件 POSIX 须 0600 / 种子）/ `KmsBridgeSigner`（stdin-stdout 子进程，不经过 shell、超时 15s、响应 ≤4KB、公钥自校验，异常 fail-closed）；公钥信任根与 `ensure_trust(rotate=…)` 防悄悄换钥 |
 | `roles/collector.py` | 取证员 | 只读拉取样本并写入隔离区，返回含摘要与长度的证据元数据；不判断、不写台账 |
 | `roles/judge.py` | 判官 | 从隔离区取样本组请求（定界符 Spotlighting、单样本 4,000 字符 / 整包 20,000 字符上限）；超限按**多窗口抽样**（默认首/中/尾 3 窗）并在送审前脱敏，记录窗口偏移/省略字符/`redacted`；**强制引用校验**（条款须在 `CLAUSES`、证据编号须存在、`evidence_quote` 须出自引用证据原文或脱敏文本）；与规则同条款同证据的判定标已佐证，否则 `needs_corroboration`；无写权限 |
@@ -61,6 +61,7 @@ python -m unittest discover -s tests -p "test_*.py"   # 合规/防火墙/网关/
 | `gatekeeper.py` | 门神主控 | 接件校验、取证、注入检测、双轨检测、定级、分流、审批、超时、申诉、结案；顶层异常兜底为 `FAILED` 并生成失败报告；启动校验 provider/角色边界/生产门禁；判官调用前原子 `reserve/settle` 预算；送审原件加密入库、跨进程恢复（一次性授权）、案件锁、幂等键（`submit/run/approve/reject/appeal`）、结案释放内存与自动锚定；`approval_view(include_model=True, identity=…, reason=…)` 受控展开与 `open_forensic()` 短时取证租约 |
 | `demo.py` | 演示 | 7 个场景跑通三道门与三级闸口，含模拟进程重启后从加密存储恢复送审材料并完成申诉 |
 | `../tools/supply_chain.py` | 供应链工具 | `keygen --out <dir>` 生成 Ed25519 密钥对（私钥 0600，不入库）；`pin [--key] [--rotate-trust] [--trust]` 重建 `provider_lock.json` 与 `aibom.lock.json`（可用 `MENSHEN_SUPPLY_CHAIN_SIGN_CMD` 走 KMS/HSM 桥接）；`verify [--trust]` 校验签名、文件哈希、依赖白名单与 provider 清单（CI 强制） |
+| `../tools/aibom_ci.py` | AIBOM 流水线门禁 | `--report/--summary-out/--attestation/--annotations/--quiet`：仅凭公钥校验信任根、AIBOM 签名、组件哈希、依赖白名单、provider 清单、签名密钥状态与 Python 运行时，失败退出码 1 并输出 `::error` 注解；支持 `--package-dir/--aibom/--provider-lock/--trust` |
 | `../tools/forensic_access.py` | 取证通道 CLI | `roles` 列出角色策略；`open --ledger --store --case-id --actor --role --reason [--ttl] [--evidence-id] [--out]` 申请短时一次性解密租约并读取送审原件（`--out` 写 0600 明文集，stdout 仅回元数据） |
 | `../tools/migrate_ledger.py` | 历史库迁移 | `check --db` 只读检查（退出码 0 健康 / 1 需迁移或有篡改）；`backfill --db --confirm` 回填锚点；`rebuild --db --dest --confirm` 校验原链后重建新库 |
 | `../tools/anchor_ledger.py` | 外部锚定工具 | 转发 `menshen.anchor` CLI：`keygen / anchor / verify / export` |
@@ -130,7 +131,9 @@ export MENSHEN_SUPPLY_CHAIN_PUBLIC_KEY=<64 位十六进制 Ed25519 公钥>
 python tools/supply_chain.py pin && python tools/supply_chain.py verify
 ```
 
-- **CI 强制**：`.github/workflows/ci.yml` 设独立 `supply-chain` job（Ubuntu + Python 3.12，执行 `python tools/supply_chain.py verify`），`test` job 通过 `needs: supply-chain` 依赖它并在矩阵内二次校验；任何 `menshen/` 变更未重新 `pin` 即失败并阻塞合并。
+- **AIBOM CI 门禁与流水线**：`.github/workflows/ci.yml` 设独立 `aibom` job（Ubuntu + Python 3.12）：先执行 `python -m menshen.aibom --verify`，再执行 `python tools/aibom_ci.py --report aibom-report.json --summary-out aibom-summary.md --attestation aibom-attestation.json --annotations --quiet`；摘要写入 `$GITHUB_STEP_SUMMARY`，报告/摘要/证明与 `aibom.lock.json`、`supply_chain_trust.json` 由 `actions/upload-artifact@v4` 归档（保留 90 天）。任一检查失败即退出码 1 并输出 `::error` 注解，不进入单测与合并。
+- **AIBOM CI 校验项（fail closed，仅需公钥）**：`trust_store`（可信公钥集可读且有 active 密钥）、`aibom_signature`（Ed25519 验签）、`aibom_components`（无新增/缺失/变更）、`aibom_dependencies`（`stdlib-only` 且 third_party 为空）、`aibom_providers`（与 `provider_lock.json` 一致）、`provider_lock`（逐个 provider 锁定校验）、`signer_key`（active 且未过期）、`python_runtime`（≥3.11）；报告 schema `menshen.aibom_ci/v1`，证明 schema `menshen.aibom_attestation/v1`（绑定 commit/ref/run_id、AIBOM sha256、信任根指纹与报告规范化 sha256）。
+- **CI 强制**：`.github/workflows/ci.yml` 的 `supply-chain` job 执行 `python tools/supply_chain.py verify`，`aibom` job 独立执行 AIBOM 门禁与报告；`test` job 通过 `needs: [supply-chain, aibom]` 被两道门禁阻塞并在矩阵内二次校验；任何 `menshen/` 变更未重新 `pin` 即失败并阻塞合并。
 
 ## 输入/输出安全（R-MS-04 ~ R-MS-10 整改）
 
@@ -432,7 +435,7 @@ python tools/calibrate_rules.py --corpus labels.jsonl --report out/calibration.j
 - provider 锁定文件与 AIBOM 均改为 **Ed25519 非对称签名**（`supply_chain.py`，复用纯标准库 `signing.py`），不再保留默认 HMAC 占位密钥；验签只用仓库内信任根 `menshen/supply_chain_trust.json`（`--trust` / `MENSHEN_SUPPLY_CHAIN_TRUST` 可指向受保护副本）。
 - 私钥永不进代码库：支持 0600 私钥文件 / 64 位 hex 种子（仅开发临时）/ `KmsBridgeSigner`（`MENSHEN_SUPPLY_CHAIN_SIGN_CMD` + `KEY_ID` + `PUBLIC_KEY`，stdin 规范化 JSON → stdout `{"signature":"<128 hex>"}`，`shell=False`、超时 15s、响应 ≤4KB、公钥自校验，异常 fail-closed）。
 - 信任根变更必须 `--rotate-trust` 并评审；旧版 `menshen.provider_lock/v1` 锁定文件直接拒绝。
-- `.github/workflows/ci.yml` 新增独立 `supply-chain` job 执行 `python tools/supply_chain.py verify`，`test` job `needs: supply-chain` 并在矩阵内二次校验。
+- `.github/workflows/ci.yml` 新增独立 `supply-chain` job 执行 `python tools/supply_chain.py verify`，`test` job 通过 `needs: [supply-chain, aibom]` 被供应链与 AIBOM 两道门禁阻塞，并在矩阵内二次校验（AIBOM 独立 job 见下一节）。
 
 ```bash
 python tools/supply_chain.py keygen --out ~/.menshen/supply-chain
@@ -500,6 +503,34 @@ gk = Gatekeeper(Ledger("out/menshen.db"), StubJudgeProvider(), "out", budget=bud
 - `VALIDATION_ERROR`、`SUBMISSION_UNAVAILABLE`（恢复失败）等所有进入 `FAILED` 的路径均生成；`retest_rms04_rms10.py` 已兼容失败终态报告的章节集合。
 - 测试：`tests/test_production.py` 30 项覆盖上述 8 项；全量单测 215 项。
 
+## 第三轮：AIBOM 独立接入 CI 与流水线（2026-12-31）
+
+### 1. 独立 `aibom` job 与门禁
+
+- `.github/workflows/ci.yml` 新增独立 `aibom` job（Python 3.12），与 `supply-chain` job 并行；`test` job 改为 `needs: [supply-chain, aibom]`，矩阵内仍显式执行 `python -m menshen.aibom --verify`，支持 `workflow_dispatch` 手动触发。
+- 步骤顺序：`python -m menshen.aibom --verify`（模块级严格校验）→ `python tools/aibom_ci.py --report aibom-report.json --summary-out aibom-summary.md --attestation aibom-attestation.json --annotations --quiet`（报告 + 注解）→ 追加摘要到 `$GITHUB_STEP_SUMMARY` → `actions/upload-artifact@v4` 上传 `aibom-report.json`、`aibom-summary.md`、`aibom-attestation.json`、`menshen/aibom.lock.json`、`menshen/supply_chain_trust.json`（`if: always()`、`if-no-files-found: warn`、保留 90 天）。
+- 失败时：退出码 1、stdout 输出 `::error title=AIBOM 校验失败::…` GitHub 注解（`%`/换行按 GitHub 规则转义），报告与摘要仍尽量落盘以便排障。
+
+### 2. `tools/aibom_ci.py` 校验与产物
+
+```bash
+# 本地等价门禁（无需私钥）
+python -m menshen.aibom --verify
+python tools/aibom_ci.py \
+  --report aibom-report.json \
+  --summary-out aibom-summary.md \
+  --attestation aibom-attestation.json \
+  --annotations
+# 指定受保护信任根副本 / 临时包目录
+python tools/aibom_ci.py --trust /etc/menshen/supply_chain_trust.json --package-dir menshen --quiet
+```
+
+- 8 项检查（全部通过才 `ok=true`）：`trust_store`、`aibom_signature`、`aibom_components`、`aibom_dependencies`、`aibom_providers`、`provider_lock`、`signer_key`（active 且未过期）、`python_runtime`（≥3.11）；不触发任何签名操作，私钥不进入 CI。
+- `aibom-report.json`（schema `menshen.aibom_ci/v1`）：`ok/errors/checks`、`aibom`（sha256、schema、key_id、组件数、providers、依赖白名单、`added/removed/changed/third_party`）、`providers`、`trust`（路径、指纹、签名密钥状态、密钥列表）、`source`（commit/ref/run_id/workflow）。
+- `aibom-summary.md`：结果、提交、AIBOM 摘要、组件数、依赖策略、provider 与逐项 PASS/FAIL 表格及失败原因。
+- `aibom-attestation.json`（schema `menshen.aibom_attestation/v1`）：绑定 `commit/ref/run_id`、AIBOM 路径与 sha256、签名元数据、信任根指纹/签名密钥、`verified` 与 `report_sha256`（报告规范化 JSON 摘要）。
+- 新增单测 `tests/test_production.py::AibomCiTests` 4 项：仓库基线报告/摘要/证明、漂移/篡改/第三方依赖拦截（含 `::error` 注解）、吊销密钥与缺失信任根 fail-closed、CI 工作流与模块 CLI 集成；全量单测 219 项。
+
 ## 骨架已知边界（上线前待补）
 
 - 非对称签名与工单对接已落地，但默认 `ApprovalAuthority()` 仍使用进程内演示密钥与自动登记工单（`dev_mode=True`）；生产必须显式提供 KMS/HSM 托管的私钥与 `HttpTicketClient`/严格登记簿，并分发 `trusted_keys.json`。`HttpTicketClient` 目前为单次单向查询（无 webhook 撤销推送、无批量校验与缓存），票决时复检工单状态，工单系统不可用时 fail-closed；
@@ -509,6 +540,7 @@ gk = Gatekeeper(Ledger("out/menshen.db"), StubJudgeProvider(), "out", budget=bud
 - 历史库需显式运行 `tools/migrate_ledger.py`（`check`/`backfill`/`rebuild`）；`backfill` 只能证明“迁移时刻 cases 行与锚点一致”，不能追溯迁移前是否被篡改；`rebuild` 校验原事件链可重算一致，但不对原案件行数据真实性背书，迁移前应保留原库只读副本并双人复核；
 - 规则复核台账默认 21 条规则 / 18 条条款全部 `pending_legal_review`，生产门禁（`require_production_ready=True`）在法务复核与检测校准完成前会拒绝启动；内置检测校准语料仅 14 条合成探针，真实业务需按 `tools/calibrate_rules.py` 用标注语料校准关键词表/正则/阈值并留档，`detection_config.json` 的 `calibrated` 状态由变更流程人工维护；
 - 供应链签名私钥须由签发方在受控环境保管（0600 文件，推荐 KMS/HSM 桥接），不会入库；仓库内 `supply_chain_trust.json` 是信任根，任何新增/轮换/吊销必须 `--rotate-trust` 并作为独立评审项，生产建议由 CI/运维注入只读副本（`--trust` / `MENSHEN_SUPPLY_CHAIN_TRUST`）；KMS 桥接仅约定 stdin/stdout 子进程协议，远程 KMS 的鉴权、重试、限流与调用审计需在桥接脚本中自行实现；CI 无签名私钥只能执行 `verify`，重新 `pin` 需在受控环境由签发方执行；
+- AIBOM CI 报告/摘要/证明是未再签名的构建产物：`aibom-attestation.json` 仅绑定 commit/ref/AIBOM sha256/报告摘要，其可信度依赖 CI 平台与 artifact 访问控制，高保证场景应叠加 GitHub OIDC/制品库签名或内部存证；`aibom`/`supply-chain` 两个 job 并行执行，报告与锁定校验通过后仍以 `test` 矩阵为准；artifact 默认保留 90 天，需按审计留存要求转存；
 - 取证通道的短时明文仅存在于本地进程内存租约中，无法防进程内存转储/调试器读取；`tools/forensic_access.py` 的 stdout 或 `--out` 明文文件需按涉密数据管理并及时清理；台账事件不含原文但会记录主体/角色/理由，角色白名单与 TTL 上限为默认策略，调整须评审并重新 `pin`；跨主机取证仍需集中式 KMS 与对象存储；
 - 多窗口抽样固定首/中/尾最多 3 窗，窗口之间未覆盖内容可能仍有语义风险遗漏；送审前脱敏可避免敏感字段外发但可能损失语义；整包超出 20,000 字符后尾部样本整体省略（仅记 `omitted_items/omitted_chars`），需人工复核兜底；引用校验允许引用原文或脱敏文本，仍可能放过非逐字改写式幻觉；注入规则库为启发式（当前 24 组），存在漏报/误报，需持续更新 JSON、跑 `--check` 与红队回归并重新 `pin`；
 - `SqliteBudgetStore` 共享存储适用于同机/共享文件系统多进程，跨机多实例需替换为 Redis/数据库等实现相同 `BudgetStore` 协议的集中式存储；自然日与分钟窗口按主机墙钟划分（需 NTP 同步）；高并发锁竞争下重试耗尽会抛 `BudgetExceeded`（fail-closed 转人工，不超卖）；用量记录尚无归档/清理策略；
@@ -536,4 +568,4 @@ gk = Gatekeeper(Ledger("out/menshen.db"), StubJudgeProvider(), "out", budget=bud
 - 许可证：[MIT](LICENSE)。
 - 安全漏洞：请按 [SECURITY.md](SECURITY.md) 私下报告，不要通过公开 Issue 披露；报告中请使用合成数据，不要附带真实凭据或个人信息。
 - 参与贡献：见 [CONTRIBUTING.md](CONTRIBUTING.md)（开发环境、提交前检查、代码约定）。
-- 持续集成：`.github/workflows/ci.yml` 先由独立 `supply-chain` job（Python 3.12）执行 `python tools/supply_chain.py verify` 强制校验供应链锁定与 AIBOM 签名，再在 Python 3.11 / 3.12 / 3.13 矩阵中执行字节码编译、`tools/supply_chain.py verify`、全量单测（215 项）与四个演示脚本；未重新 `pin` 的 `menshen/` 变更会阻塞合并。
+- 持续集成：`.github/workflows/ci.yml` 由独立的 `supply-chain` job（`python tools/supply_chain.py verify`）与 `aibom` job（`python -m menshen.aibom --verify` + `tools/aibom_ci.py` 报告/摘要/证明并上传 artifact）共同做强制门禁，`test` job 通过 `needs: [supply-chain, aibom]` 被其阻塞，再在 Python 3.11 / 3.12 / 3.13 矩阵中执行字节码编译、`tools/supply_chain.py verify`、`python -m menshen.aibom --verify`、全量单测（219 项）与四个演示脚本；未重新 `pin` 的 `menshen/` 变更会阻塞合并。

@@ -17,12 +17,16 @@ python -m menshen.gateway_demo    # 真实 HTTP 网关演示
 ## 提交前检查
 
 1. 全量单测通过：`python -m unittest discover -s tests -p "test_*.py"`；
-2. 改动了 `menshen/` 下文件或模型适配器后，重建并校验供应链锁定：
+2. 改动了 `menshen/` 下文件或模型适配器后，重建并校验供应链锁定与 AIBOM（私钥不入库，推荐 `--key ~/.menshen/supply-chain/supply_chain_private.json` 或 KMS/HSM 桥接）：
 
    ```bash
-   python tools/supply_chain.py pin
+   python tools/supply_chain.py pin --key ~/.menshen/supply-chain/supply_chain_private.json
    python tools/supply_chain.py verify
+   python -m menshen.aibom --verify
+   python tools/aibom_ci.py --quiet --report out/aibom-report.json --summary-out out/aibom-summary.md
    ```
+
+   CI 设独立的 `supply-chain` 与 `aibom` job（后者校验 AIBOM 并上传报告/摘要/证明 artifact）；未重新 `pin` 的 `menshen/` 变更会直接阻塞合并。
 
 3. 不要提交 `out/`、`*.db`、`__pycache__/`、`.workbuddy/` 以及红队沙箱产物（已在 `.gitignore` 中忽略）；
 4. 不要提交任何真实凭据、真实个人信息或生产日志。测试探针（证件号、手机号、密钥）请在运行时用字符串拼接生成，避免在仓库中留下可识别字面量。

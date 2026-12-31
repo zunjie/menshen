@@ -4,13 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   supply-chain:
-    name: Supply chain lock & AIBOM gate
+    name: Supply chain lock & signature gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,14 +21,63 @@ jobs:
         with:
           python-version: "3.12"
 
-      # 供应链门禁：强制校验 provider 锁定文件与 AIBOM 的 Ed25519 签名、组件哈希、
-      # 依赖白名单（stdlib-only）与 provider 清单一致性。任何 menshen/ 变更未重新
-      # 走 pin（需签发私钥）即失败，阻塞后续所有 job 与合并。
+      # 供应链门禁：强制校验 provider 锁定文件的 Ed25519 签名、清单摘要、出口白名单
+      # 与 AIBOM；任何 menshen/ 变更未重新走 pin（需签发私钥）即失败，阻塞后续所有
+      # job 与合并。
       - name: Verify supply chain lock and AIBOM
         run: python tools/supply_chain.py verify
 
+  aibom:
+    name: AIBOM integrity & attestation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # AIBOM 独立门禁：校验 Ed25519 签名、组件哈希、stdlib-only 依赖白名单、
+      # provider 清单一致性与签名密钥状态；任一失败即退出码 1 并输出 ::error 注解。
+      - name: Verify AIBOM
+        run: python -m menshen.aibom --verify
+
+      # 生成可归档的机器可读报告、Markdown 摘要与和 commit 绑定的校验证明。
+      - name: Build AIBOM CI report
+        run: |
+          python tools/aibom_ci.py \
+            --report aibom-report.json \
+            --summary-out aibom-summary.md \
+            --attestation aibom-attestation.json \
+            --annotations \
+            --quiet
+
+      - name: Publish AIBOM summary
+        if: always()
+        run: |
+          if [ -f aibom-summary.md ]; then
+            cat aibom-summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "AIBOM summary not generated" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload AIBOM artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aibom-${{ github.sha }}
+          if-no-files-found: warn
+          retention-days: 90
+          path: |
+            aibom-report.json
+            aibom-summary.md
+            aibom-attestation.json
+            menshen/aibom.lock.json
+            menshen/supply_chain_trust.json
+
   test:
-    needs: supply-chain
+    needs: [supply-chain, aibom]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -44,8 +94,10 @@ jobs:
       - name: Byte-compile
         run: python -m compileall -q menshen tests tools
 
-      - name: Supply chain lock verification
-        run: python tools/supply_chain.py verify
+      - name: Supply chain & AIBOM verification
+        run: |
+          python tools/supply_chain.py verify
+          python -m menshen.aibom --verify
 
       - name: Unit tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
