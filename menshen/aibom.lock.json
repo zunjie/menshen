@@ -1,6 +1,6 @@
 {
   "schema": "menshen.aibom/v1",
-  "generated_at": "2026-12-31T09:52:53",
+  "generated_at": "2026-12-31T09:55:46",
   "python_requires": ">=3.11",
   "components": [
     {
@@ -23,8 +23,8 @@
     },
     {
       "path": "anchor.py",
-      "sha256": "3d0280a2186218f13e8b9e876fa2709c1cf64548d193e269ad3b624bb8a9738d",
-      "bytes": 13752,
+      "sha256": "3ff7fe3e0218578e81515b8da1c777075a926a6817915335d77f36a4e4256b58",
+      "bytes": 13438,
       "lines": 314
     },
     {
@@ -125,8 +125,8 @@
     },
     {
       "path": "ledger.py",
-      "sha256": "ed56e6fdd6f436189963f8ffda90be44eede7893a95463111ed7f8841015d896",
-      "bytes": 31328,
+      "sha256": "283eb8669076cad08431c40a5b906e31f9c82bb0725daee74ab6707feb91d68e",
+      "bytes": 30638,
       "lines": 690
     },
     {
@@ -155,7 +155,7 @@
     },
     {
       "path": "provider_lock.json",
-      "sha256": "9c3e4e80cf3a239898a4847e3d2b5c745386d03f6784378fdd4cd4160331e3e2",
+      "sha256": "5b4ee63c3ae930c40b15aadbb233de3d6d786230e1225cd0559f920470a51dcc",
       "bytes": 675,
       "lines": 19
     },
@@ -284,5 +284,5 @@
       }
     }
   },
-  "signature": "867395b17355532d77f4b4156604640f18362bb6ba211426dcc58f50c3415635"
+  "signature": "d71858546d210dadb101dc856edd5da5b4b49a4bb157c55d263c3a072188dadc"
 }
